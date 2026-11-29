@@ -262,6 +262,59 @@ const delistNote: Migration = {
 	}
 };
 
+/**
+messages: a mailbox between users, see routes/messages.ts. invite_requests: users asking for creator access;
+each request also goes out as a message to every admin, and the decision comes back in the same thread.
+notifications are rebuilt so a notification can point at a message instead of a comment.
+*/
+const messages: Migration = {
+	async up(db) {
+		const statements = [
+			`create table invite_requests (
+				id           integer primary key autoincrement,
+				user_id      text not null references users(id) on delete cascade,
+				body         text not null,
+				links        text not null default '',
+				status       text not null default 'pending',
+				created_at   integer not null,
+				decided_at   integer,
+				decided_by   text references users(id) on delete set null,
+				invite_token text references invites(token) on delete set null
+			)`,
+			`create index invite_requests_status on invite_requests(status, created_at)`,
+			`create index invite_requests_user   on invite_requests(user_id, created_at)`,
+			`create table messages (
+				id           integer primary key autoincrement,
+				sender_id    text not null references users(id) on delete cascade,
+				recipient_id text not null references users(id) on delete cascade,
+				body         text not null,
+				request_id   integer references invite_requests(id) on delete set null,
+				created_at   integer not null
+			)`,
+			`create index messages_pair      on messages(sender_id, recipient_id, created_at)`,
+			`create index messages_recipient on messages(recipient_id, created_at)`,
+			`create table notifications_new (
+				id          integer primary key autoincrement,
+				user_id     text not null references users(id) on delete cascade,
+				kind        text not null,
+				actor_id    text references users(id) on delete set null,
+				scenario_id text references scenarios(id) on delete cascade,
+				comment_id  integer references comments(id) on delete cascade,
+				message_id  integer references messages(id) on delete cascade,
+				created_at  integer not null,
+				read_at     integer
+			)`,
+			`insert into notifications_new (id, user_id, kind, actor_id, scenario_id, comment_id, message_id, created_at, read_at)
+				select id, user_id, kind, actor_id, scenario_id, comment_id, null, created_at, read_at from notifications`,
+			`drop table notifications`,
+			`alter table notifications_new rename to notifications`,
+			`create index notifications_user on notifications(user_id, created_at)`,
+			`create index notifications_message on notifications(message_id)`
+		];
+		for (const s of statements) await sql.raw(s).execute(db);
+	}
+};
+
 const migrations: Record<string, Migration> = {
 	"0001_init": init,
 	"0002_media_library": mediaLibrary,
@@ -270,7 +323,8 @@ const migrations: Record<string, Migration> = {
 	"0005_card_sync": cardSync,
 	"0006_user_cosmetics": userCosmetics,
 	"0007_visits": visits,
-	"0008_delist_note": delistNote
+	"0008_delist_note": delistNote,
+	"0009_messages": messages
 };
 
 const provider: MigrationProvider = {

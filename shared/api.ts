@@ -24,7 +24,11 @@ export const LIMITS = {
 	/** a user's cosmetics, serialized */
 	cosmeticsBytes: 4 * 1024,
 	/** an admin's note on a delisted card */
-	delistNote: 1000
+	delistNote: 1000,
+	message:   4000,
+	/** the text of a creator invite request, and the list of profiles elsewhere that goes with it */
+	inviteRequest: 2000,
+	inviteLinks: 1000
 } as const;
 export const USERNAME_RE = /^[a-zA-Z0-9_-]{3,24}$/;
 /** tags are stored lowercase, without '#', with single spaces; duplicates dropped */
@@ -199,6 +203,9 @@ GET    /api/me/comments?page=     -> Page<CommentWithScenario>
 GET    /api/me/scenarios          -> ScenarioMeta[] (including delisted)
 GET    /api/me/notifications?page= -> Page<Notification>
 POST   /api/me/notifications/read { ids?: number[] } (all when omitted) -> { ok: true }
+GET    /api/me/invite-request     -> InviteRequest | null, the latest one
+POST   /api/me/invite-request     { message: string, links?: string } -> InviteRequest
+                                  Also sent as a message to every admin; one pending request at a time, not for creators.
 GET    /api/me/sessions           -> SessionInfo[]
 DELETE /api/me/sessions/:id       -> { ok: true }
 */
@@ -207,7 +214,9 @@ export type Me = UserRef & {
 	hiddenTags: string[],
 	isCreator: boolean,
 	isAdmin: boolean,
+	/** unread notifications, messages included */
 	unread: number,
+	unreadMessages: number,
 	createdAt: number,
 	termsAcceptedAt: number | null
 };
@@ -236,12 +245,26 @@ export type MediaUse =
 	| { kind: "bio" | "icon", username: string, mine: boolean };
 export type Notification = {
 	id: number,
-	kind: "mention" | "comment",
 	createdAt: number,
 	read: boolean,
-	actor: UserRef | null,
-	scenario: { id: string, title: string },
-	comment: { id: number, body: string }
+	actor: UserRef | null
+} & (
+	| { kind: "mention" | "comment", scenario: { id: string, title: string }, comment: { id: number, body: string } }
+	/** read when the thread with the sender is opened */
+	| { kind: "message", message: { id: number, body: string } }
+);
+export type InviteRequestStatus = "pending" | "approved" | "rejected";
+export type InviteRequest = {
+	id: number,
+	status: InviteRequestStatus,
+	message: string,
+	links: string,
+	createdAt: number,
+	decidedAt: number | null,
+	/** the issued invite, while it's unused */
+	token: string | null,
+	/** admins it went to, as messages: the answer comes in the same thread */
+	sentTo: UserRef[]
 };
 export type SessionInfo = {
 	id: string,
@@ -257,6 +280,36 @@ export type SessionInfo = {
 export type PublicUser = {
 	user: UserRef & { bio: string, createdAt: number, isCreator: boolean },
 	scenarios: ScenarioListItem[]
+};
+
+// ---- messages ----
+
+/*
+Personal messages between signed-in users, mailbox style. A thread is everything two users sent each other.
+Each message also makes a "message" notification for its recipient.
+GET    /api/messages?page=                 -> Page<Conversation>, most recent first
+GET    /api/messages/with/:username?page=  -> Thread, newest first; marks the user's messages to you as read
+POST   /api/messages/with/:username        { body: string } -> MailMessage
+DELETE /api/messages/:id                   -> { ok: true } (sender, admin); gone for both sides
+*/
+export type MailMessage = {
+	id: number,
+	author: UserRef,
+	body: string,
+	createdAt: number,
+	mine: boolean,
+	canDelete: boolean,
+	/** the message is a creator invite request */
+	request: { id: number, status: InviteRequestStatus } | null
+};
+export type Conversation = {
+	with: UserRef,
+	last: MailMessage,
+	unread: number
+};
+export type Thread = {
+	with: UserRef,
+	messages: Page<MailMessage>
 };
 
 // ---- chat sync ----
@@ -323,6 +376,10 @@ POST   /api/admin/users/:id/creator   { creator: boolean } -> AdminUser
 POST   /api/admin/users/:id/purge     -> PurgeResult (deletes scenarios, comments, media; does not ban)
 PUT    /api/admin/users/:id/cosmetics { cosmetics: Cosmetics | null } -> AdminUser; null clears them
 GET    /api/admin/comments?page=      -> Page<AdminComment>
+GET    /api/admin/invite-requests?page= -> Page<AdminInviteRequest>, pending first, then newest
+POST   /api/admin/invite-requests/:id { approve: boolean, note?: string } -> AdminInviteRequest
+                                      Approving issues an invite; either way the decision (and note) goes to the user
+                                      as a message from the deciding admin.
 GET    /api/admin/errors?page=        -> Page<AdminErrorReport>, most recently seen first
 DELETE /api/admin/errors/:id          -> { ok: true }
 DELETE /api/admin/errors              -> { ok: true }, deletes them all
@@ -364,6 +421,17 @@ export type AdminUser = UserRef & {
 };
 export type PurgeResult = { scenarios: number, comments: number, mediaFiles: number };
 export type AdminComment = CommentWithScenario & { ipHash: string | null };
+export type AdminInviteRequest = {
+	id: number,
+	user: UserRef & { isCreator: boolean, createdAt: number },
+	message: string,
+	links: string,
+	status: InviteRequestStatus,
+	createdAt: number,
+	decidedAt: number | null,
+	decidedBy: UserRef | null,
+	token: string | null
+};
 /** a client error, counted over repeats; page, user and browser are from the latest one */
 export type AdminErrorReport = {
 	id: number,

@@ -1,7 +1,7 @@
 import { retagScenarios } from "./catalog";
 import { db, initDB } from "./db";
 import { reindexMediaRefs } from "./media-refs";
-import { issueInvites } from "./routes/admin";
+import { issueInvites } from "./invites";
 import { findUserByName } from "./users";
 
 const USAGE = [

@@ -1,4 +1,4 @@
-import type { CommentWithScenario, Me, Notification, Page, ScenarioMeta, SessionInfo } from "@shared/api";
+import type { CommentWithScenario, InviteRequest, Me, Notification, Page, ScenarioMeta, SessionInfo } from "@shared/api";
 import { LIMITS, USERNAME_RE } from "@shared/api";
 import { RampikeImagePicker } from "@rampike/imagepicker";
 import { RampikePagination } from "@rampike/pagination";
@@ -15,6 +15,7 @@ import { makeCommentView } from "@views/comment";
 import { toast } from "@units/toasts";
 import { relativeTime, saveToLibrary, scenarioLink, userLink } from "./catalog";
 import { forgetUserPage } from "./user-page";
+import { messagesLink } from "./messages";
 import { RampikeKon } from "@rampike/kon";
 
 /* /profile: sign-in for guests, five tabs for signed-in users */
@@ -28,6 +29,7 @@ export function profileUnit() {
 	const save        = document.querySelector<HTMLButtonElement>("#profile-save")!;
 	const bioPreview  = document.querySelector<HTMLButtonElement>("#profile-bio-preview")!;
 	const redeem      = document.querySelector<HTMLButtonElement>("#profile-invite-submit")!;
+	const request     = document.querySelector<HTMLButtonElement>("#profile-request-submit")!;
 	const readAll     = document.querySelector<HTMLButtonElement>("#profile-notifications-read")!;
 	const deleteAcc   = document.querySelector<RampikeKon>("#profile-delete-account")!;
 	const commentsPager      = document.querySelector<RampikePagination>("#profile-comments-pager")!;
@@ -48,6 +50,7 @@ export function profileUnit() {
 		container.innerHTML = renderMD(bio.value);
 	});
 	redeem.addEventListener("click", redeemInvite);
+	request.addEventListener("click", sendInviteRequest);
 	readAll.addEventListener("click", async () => {
 		await api("POST", "/api/me/notifications/read", {});
 		await account.refresh();
@@ -122,6 +125,7 @@ function render(me: Me | null) {
 
 	publicLink.href = userLink(me.username);
 	document.querySelector<HTMLElement>("#profile-unread")!.textContent = me.unread ? `(${me.unread})` : "";
+	document.querySelector<HTMLElement>("#profile-unread-messages")!.textContent = me.unreadMessages ? `(${me.unreadMessages})` : "";
 	document.querySelector<HTMLElement>("#profile-creator")!.hidden = !me.isCreator;
 	document.querySelector<HTMLElement>("#profile-invite")!.hidden = me.isCreator;
 }
@@ -189,6 +193,60 @@ async function redeemInvite() {
 	loadCharacters();
 }
 
+/** the latest invite request, under the token input; the form shows when there's none pending */
+async function loadInviteRequest() {
+	const status = document.querySelector<HTMLElement>("#profile-request-status")!;
+	const form   = document.querySelector<HTMLElement>("#profile-request-form")!;
+	const r = await api<InviteRequest | null>("GET", "/api/me/invite-request");
+	if (!r.success) {
+		status.hidden = true;
+		form.hidden = false;
+		return;
+	}
+	const req = r.value;
+	form.hidden = req?.status === "pending" || (req?.status === "approved" && !!req.token);
+	status.hidden = !req || (req.status === "approved" && !req.token);
+	if (!req) return;
+
+	const threads = req.sentTo.flatMap((admin, ix) => [
+		ix === 0 ? "" : ix === req.sentTo.length - 1 ? " or " : ", ",
+		mudcrack({ tagName: "a", attributes: { href: messagesLink(admin.username) }, contents: admin.username })
+	]);
+	if (req.status === "pending") {
+		status.replaceChildren(
+			mudcrack({ contents: `Your request was sent ${relativeTime(req.createdAt)} and is waiting for an answer.` }),
+			mudcrack({ className: "hint", contents: ["The answer comes as a message; you can also add something in the thread with ", ...threads, "."] })
+		);
+	} else if (req.status === "approved") {
+		const token = document.querySelector<HTMLInputElement>("#profile-invite-token")!;
+		if (!token.value) token.value = req.token!;
+		status.replaceChildren(
+			mudcrack({ contents: "Your request is approved! The invite token is filled in above: accept the terms and redeem it." })
+		);
+	} else {
+		status.replaceChildren(
+			mudcrack({ contents: `Your last request was declined ${relativeTime(req.decidedAt ?? req.createdAt)}.` }),
+			mudcrack({ className: "hint", contents: ["The answer is in your messages, from ", ...threads, ". You can send another request below."] })
+		);
+	}
+}
+
+async function sendInviteRequest() {
+	const message = document.querySelector<HTMLTextAreaElement>("#profile-request-message")!;
+	const links   = document.querySelector<HTMLTextAreaElement>("#profile-request-links")!;
+	const text = message.value.trim();
+	if (!text) return toast("tell the admins a bit about yourself first");
+	if (text.length > LIMITS.inviteRequest) return toast(`the request is limited to ${LIMITS.inviteRequest} characters`);
+	if (links.value.trim().length > LIMITS.inviteLinks) return toast(`the list of profiles is limited to ${LIMITS.inviteLinks} characters`);
+
+	const r = await api<InviteRequest>("POST", "/api/me/invite-request", { message: text, links: links.value.trim() });
+	if (!r.success) return toast(r.error);
+	message.value = "";
+	links.value = "";
+	toast("request sent");
+	loadInviteRequest();
+}
+
 async function loadComments() {
 	const list  = document.querySelector<HTMLElement>("#profile-comments")!;
 	const pager = document.querySelector<RampikePagination>("#profile-comments-pager")!;
@@ -209,6 +267,7 @@ async function loadComments() {
 
 async function loadCharacters() {
 	const me = account.get();
+	if (me && !me.isCreator) loadInviteRequest();
 	if (!me?.isCreator) return;
 	const list = document.querySelector<HTMLElement>("#profile-characters")!;
 	const r = await api<ScenarioMeta[]>("GET", "/api/me/scenarios");
@@ -264,9 +323,15 @@ async function loadNotifications() {
 	if (!r.success) return list.replaceChildren(placeholderView(r.error));
 
 	list.replaceChildren(...r.value.items.map(n => {
-		const link = `${scenarioLink(n.scenario.id)}#comment-${n.comment.id}`;
 		const who = n.actor?.username ?? "someone anonymous";
-		const what = n.kind === "mention" ? "mentioned you on" : "commented on";
+		const [link, what, where, body] = n.kind === "message"
+			? [messagesLink(who), "sent you a message", null, n.message.body]
+			: [
+				`${scenarioLink(n.scenario.id)}#comment-${n.comment.id}`,
+				n.kind === "mention" ? "mentioned you on" : "commented on",
+				n.scenario.title,
+				n.comment.body
+			];
 		return mudcrack({
 			className: `lineout list kawa-notification${n.read ? "" : " kawa-unread"}`,
 			contents: [
@@ -278,7 +343,7 @@ async function loadNotifications() {
 							contents: [
 								n.actor ? mudcrack({ tagName: "a", attributes: { href: userLink(n.actor.username) }, contents: who }) : who,
 								` ${what} `,
-								mudcrack({ tagName: "a", attributes: { href: link }, contents: n.scenario.title })
+								where ? mudcrack({ tagName: "a", attributes: { href: link }, contents: where }) : ""
 							]
 						}),
 						mudcrack({ className: "hint float-end no-shrink", contents: relativeTime(n.createdAt) })
@@ -288,7 +353,7 @@ async function loadNotifications() {
 					tagName: "a",
 					className: "kawa-notification-body",
 					attributes: { href: link },
-					contents: n.comment.body.length > 280 ? `${n.comment.body.slice(0, 280)}…` : n.comment.body
+					contents: body.length > 280 ? `${body.slice(0, 280)}…` : body
 				})
 			]
 		});

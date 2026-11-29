@@ -10,9 +10,11 @@ import { db } from "../db";
 import { listErrorReports } from "../errors";
 import { purgeContent } from "../purge";
 import { isCosmetics, userRef, usersById } from "../users";
-import { ensure, fail, isString, makePage, pageParam, randomToken, readJSON } from "../util";
+import { ensure, fail, isString, makePage, pageParam, readJSON } from "../util";
+import { issueInvites } from "../invites";
 import { visitorsOn, visitsCSV } from "../visits";
 import { commentsQuery, toComments } from "./comments";
+import { decideRequest, listRequests } from "../invite-requests";
 
 export const adminRoutes = new Hono<AppEnv>();
 
@@ -85,16 +87,6 @@ async function listInvites(tokens?: string[]): Promise<Invite[]> {
 	}));
 }
 
-export async function issueInvites(count: number, note: string, createdBy: string | null) {
-	const now = Date.now();
-	const tokens = Array.from({ length: count }, () => `kawa-${randomToken(12)}`);
-	await db
-		.insertInto("invites")
-		.values(tokens.map(token => ({ token, note, created_at: now, created_by: createdBy, used_by: null, used_at: null })))
-		.execute();
-	return tokens;
-}
-
 adminRoutes.get("/invites", async c => c.json(await listInvites()));
 
 adminRoutes.post("/invites", async c => {
@@ -111,6 +103,18 @@ adminRoutes.delete("/invites/:token", async c => {
 	const result = await db.deleteFrom("invites").where("token", "=", c.req.param("token")).executeTakeFirst();
 	ensure(Number(result.numDeletedRows) > 0, 404, "invite not found");
 	return c.json({ ok: true });
+});
+
+// ---- invite requests ----
+
+adminRoutes.get("/invite-requests", async c => c.json(await listRequests(pageParam(c))));
+
+adminRoutes.post("/invite-requests/:id", async c => {
+	const admin = requireAdmin(c);
+	const body = await readJSON(c);
+	if (typeof body?.approve !== "boolean") fail(400, "approve must be true or false");
+	const note = isString(body?.note) ? body.note.trim() : "";
+	return c.json(await decideRequest(admin, parseInt(c.req.param("id"), 10), body.approve, note));
 });
 
 // ---- users ----

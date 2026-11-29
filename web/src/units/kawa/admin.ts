@@ -1,4 +1,4 @@
-import type { AdminComment, AdminErrorReport, AdminUser, Cosmetics, DiskReport, Invite, Page, PurgeResult } from "@shared/api";
+import type { AdminComment, AdminErrorReport, AdminInviteRequest, AdminUser, Cosmetics, DiskReport, Invite, Page, PurgeResult } from "@shared/api";
 import { LIMITS } from "@shared/api";
 import { RampikePagination } from "@rampike/pagination";
 import { account, api } from "@root/api";
@@ -10,10 +10,11 @@ import { makeCommentView } from "@views/comment";
 import { toast } from "@units/toasts";
 import { relativeTime, userLink } from "./catalog";
 import { invalidateHome } from "./home";
+import { messagesLink } from "./messages";
 
-/* /admin: disk report and visitors, invites, users with ban/purge, client error reports, recent comments */
+/* /admin: disk report and visitors, invite requests, invites, users with ban/purge, client error reports, recent comments */
 
-const pages = { users: 0, errors: 0, comments: 0 };
+const pages = { users: 0, errors: 0, comments: 0, requests: 0 };
 
 export function adminUnit() {
 	const refresh     = document.querySelector<HTMLButtonElement>("#admin-refresh")!;
@@ -24,6 +25,7 @@ export function adminUnit() {
 	const commentsPager = document.querySelector<RampikePagination>("#admin-comments-pager")!;
 	const errorsPager   = document.querySelector<RampikePagination>("#admin-errors-pager")!;
 	const errorsClear   = document.querySelector<HTMLButtonElement>("#admin-errors-clear")!;
+	const requestsPager = document.querySelector<RampikePagination>("#admin-requests-pager")!;
 
 	refresh.addEventListener("click", loadAll);
 	inviteBtn.addEventListener("click", createInvites);
@@ -39,6 +41,10 @@ export function adminUnit() {
 	usersPager.addEventListener("pick", () => {
 		pages.users = usersPager.page;
 		loadUsers();
+	});
+	requestsPager.addEventListener("pick", () => {
+		pages.requests = requestsPager.page;
+		loadRequests();
 	});
 	commentsPager.addEventListener("pick", () => {
 		pages.comments = commentsPager.page;
@@ -70,6 +76,7 @@ export function adminUnit() {
 
 function loadAll() {
 	loadDisk();
+	loadRequests();
 	loadInvites();
 	loadUsers();
 	loadErrors();
@@ -349,6 +356,76 @@ function errorReportView(e: AdminErrorReport) {
 						loadErrors();
 					}
 				}
+			})
+		]
+	});
+}
+
+async function loadRequests() {
+	const list    = document.querySelector<HTMLElement>("#admin-requests")!;
+	const pager   = document.querySelector<RampikePagination>("#admin-requests-pager")!;
+	const pending = document.querySelector<HTMLElement>("#admin-requests-pending")!;
+	const r = await api<Page<AdminInviteRequest>>("GET", `/api/admin/invite-requests?page=${pages.requests}`);
+	if (!r.success) return list.replaceChildren(placeholderView(r.error));
+
+	// pending ones come first, so the first page has them all unless there are lots
+	const waiting = r.value.items.filter(q => q.status === "pending").length;
+	pending.textContent = waiting ? `(${waiting}${waiting === r.value.items.length && r.value.totalPages > 1 ? "+" : ""} pending)` : "";
+	list.replaceChildren(...r.value.items.map(requestView));
+	if (r.value.items.length === 0) list.append(placeholderView("No requests yet"));
+	pager.pageCount = r.value.totalPages;
+	pager.page = r.value.page;
+	pager.style.display = r.value.totalPages <= 1 ? "none" : "flex";
+}
+
+function requestView(q: AdminInviteRequest) {
+	const decide = async (approve: boolean) => {
+		const note = prompt(approve
+			? `Approve ${q.user.username}'s request? An invite token goes to them in a message.\nNote to add to it (optional):`
+			: `Decline ${q.user.username}'s request? They'll get a message saying so.\nNote to add to it, like why (optional):`);
+		if (note === null) return;
+		const d = await api<AdminInviteRequest>("POST", `/api/admin/invite-requests/${q.id}`, { approve, note: note.trim() });
+		if (!d.success) return toast(d.error);
+		toast(approve ? "approved, the token is on its way" : "declined");
+		loadRequests();
+		loadInvites();
+	};
+	const state = q.status === "pending"
+		? `waiting since ${relativeTime(q.createdAt)}`
+		: `${q.status === "approved" ? "approved" : "declined"} ${relativeTime(q.decidedAt ?? q.createdAt)}${q.decidedBy ? ` by ${q.decidedBy.username}` : ""}`;
+	return mudcrack({
+		className: `lineout list${q.status === "pending" ? " kawa-unread" : ""}`,
+		contents: [
+			mudcrack({
+				className: "row-wrap align-center",
+				contents: [
+					mudcrack({ tagName: "img", className: "avatar", attributes: { src: placeholder(q.user.icon), alt: "" } }),
+					mudcrack({ tagName: "a", attributes: { href: userLink(q.user.username) }, contents: q.user.username }),
+					mudcrack({
+						className: "hint",
+						contents: [`joined ${relativeTime(q.user.createdAt)}`, q.user.isCreator ? "creator already" : null].filter(t => t).join(" · ")
+					}),
+					mudcrack({ className: "hint float-end no-shrink", contents: state })
+				]
+			}),
+			mudcrack({ className: "kawa-request-text", contents: q.message }),
+			q.links ? mudcrack({
+				className: "list",
+				contents: [
+					mudcrack({ className: "hint", contents: "Profiles on other platforms:" }),
+					mudcrack({ className: "kawa-request-text", contents: q.links })
+				]
+			}) : "",
+			q.token ? mudcrack({ className: "hint", contents: `token ${q.token}, not redeemed yet` }) : "",
+			mudcrack({
+				className: "row-compact align-center",
+				contents: [
+					mudcrack({ tagName: "a", className: "lineout fit no-shrink", attributes: { href: messagesLink(q.user.username) }, contents: "open the thread" }),
+					...(q.status === "pending" ? [
+						mudcrack({ tagName: "button", className: "lineout fit no-shrink float-end", contents: "approve", events: { click: () => decide(true) } }),
+						mudcrack({ tagName: "button", className: "lineout fit no-shrink", contents: "decline", events: { click: () => decide(false) } })
+					] : [])
+				]
 			})
 		]
 	});

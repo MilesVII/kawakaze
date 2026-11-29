@@ -5,6 +5,7 @@ import { db } from "./db";
 import type { User } from "./db/schema";
 import { mediaUrl } from "./media";
 import { parseJSON } from "./util";
+import { unreadMessages } from "./messages";
 
 export function userRef(u: Pick<User, "id" | "username" | "icon" | "cosmetics">): UserRef {
 	return { id: u.id, username: u.username, icon: mediaUrl(u.icon), cosmetics: parseCosmetics(u.cosmetics) };
@@ -31,6 +32,7 @@ export async function toMe(u: User): Promise<Me> {
 		.where("user_id", "=", u.id)
 		.where("read_at", "is", null)
 		.executeTakeFirstOrThrow();
+	const messages = await unreadMessages(u.id);
 	return {
 		...userRef(u),
 		bio: u.bio,
@@ -38,6 +40,7 @@ export async function toMe(u: User): Promise<Me> {
 		isCreator: Boolean(u.is_creator),
 		isAdmin: Boolean(u.is_admin),
 		unread: unread.n,
+		unreadMessages: messages,
 		createdAt: u.created_at,
 		termsAcceptedAt: u.terms_accepted_at
 	};

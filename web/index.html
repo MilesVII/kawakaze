@@ -587,6 +587,7 @@
 			<ram-tab key="user-page">
 				<div class="topbar row shadow">
 					<button class="lineout fit" id="up-back">back</button>
+					<a class="lineout fit" id="up-message" hidden>send a message</a>
 				</div>
 				<div class="col pad">
 					<div id="up-status" class="placeholder main float-center" hidden></div>
@@ -625,6 +626,7 @@
 							<ram-tab-button for="profile-tabs" tab="comments" class="lineout pointer">comments</ram-tab-button>
 							<ram-tab-button for="profile-tabs" tab="characters" class="lineout pointer">characters</ram-tab-button>
 							<ram-tab-button for="profile-tabs" tab="notifications" class="lineout pointer">notifications <span id="profile-unread"></span></ram-tab-button>
+							<a href="/messages" class="lineout pointer kawa-tab-link">messages <span id="profile-unread-messages"></span></a>
 							<ram-tab-button for="profile-tabs" tab="sessions" class="lineout pointer">sessions</ram-tab-button>
 						</div>
 						<ram-tabs id="profile-tabs" tab="edit">
@@ -672,6 +674,15 @@
 										<input type="text" id="profile-invite-token" class="lineout wide" placeholder="invite token" autocomplete="off"/>
 										<button id="profile-invite-submit" class="lineout">redeem</button>
 									</div>
+									<div id="profile-request-status" class="lineout list" hidden></div>
+									<div id="profile-request-form" class="list" hidden>
+										<hr/>
+										<div>No token? Ask the admins for one.</div>
+										<div class="hint">Tell them a bit about yourself and what you'd like to publish. If you make characters on other platforms, links to your profiles there help a lot. The request goes to the admins as a message, and their answer comes back in the same thread.</div>
+										<ram-labeled legend="About you" id="profile-request-message" class="strip wide" placeholder="" multiline rows="3"></ram-labeled>
+										<ram-labeled legend="Your profiles on other platforms, if there are any" id="profile-request-links" class="strip wide" placeholder="links, one per line" multiline rows="2"></ram-labeled>
+										<button id="profile-request-submit" class="lineout fit">send the request</button>
+									</div>
 								</div>
 							</ram-tab>
 							<ram-tab key="notifications">
@@ -698,6 +709,32 @@
 					</div>
 				</div>
 			</ram-tab>
+			<ram-tab key="messages">
+				<div class="topbar row shadow">
+					<button class="lineout fit" id="msg-back" hidden>inbox</button>
+					<div id="msg-title">Messages</div>
+				</div>
+				<div class="main col pad float-center low-pad">
+					<div id="msg-signed-out" class="placeholder" hidden>Sign in to send and receive messages</div>
+					<div id="msg-inbox" class="list" hidden>
+						<div class="hint">Personal messages. To write to someone new, open their profile.</div>
+						<div id="msg-conversations" class="list"></div>
+						<ram-page id="msg-inbox-pager" class="row-compact baseline float-center" class-buttons="lineout"></ram-page>
+					</div>
+					<div id="msg-thread" class="list" hidden>
+						<div id="msg-status" class="placeholder" hidden></div>
+						<div id="msg-form" class="list">
+							<textarea id="msg-body" class="lineout" placeholder="Write a message. Mention someone with @username to link their profile"></textarea>
+							<div class="row align-center">
+								<div id="msg-counter" class="hint float-end"></div>
+								<button id="msg-send" class="lineout fit">send</button>
+							</div>
+						</div>
+						<div id="msg-list" class="list"></div>
+						<ram-page id="msg-thread-pager" class="row-compact baseline float-center" class-buttons="lineout"></ram-page>
+					</div>
+				</div>
+			</ram-tab>
 			<ram-tab key="admin">
 				<div class="topbar row shadow">
 					<div>Admin</div>
@@ -709,6 +746,14 @@
 						<details open>
 							<summary class="settings-label">Disk & stats</summary>
 							<div id="admin-disk" class="admin-grid"></div>
+						</details>
+						<details open>
+							<summary class="settings-label">Invite requests <span id="admin-requests-pending" class="kawa-accent"></span></summary>
+							<div class="list">
+								<div class="hint">Each request also arrives as a message from the user to every admin. Approving issues an invite; the answer, with your note, goes to the user as a message from you.</div>
+								<div id="admin-requests" class="list"></div>
+								<ram-page id="admin-requests-pager" class="row-compact baseline float-center" class-buttons="lineout"></ram-page>
+							</div>
 						</details>
 						<details>
 							<summary class="settings-label">Invites</summary>

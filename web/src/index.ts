@@ -21,6 +21,7 @@ import { scenarioPageUnit } from "@units/kawa/scenario-page";
 import { userPageUnit } from "@units/kawa/user-page";
 import { profileUnit } from "@units/kawa/profile";
 import { adminUnit } from "@units/kawa/admin";
+import { messagesUnit } from "@units/kawa/messages";
 import { termsUnit } from "@units/kawa/misc";
 import { blacklistUnit } from "@units/kawa/blacklist";
 import { mediaLibraryUnit } from "@units/kawa/media-library";
@@ -58,6 +59,7 @@ const units: (() => void)[] = [
 	userPageUnit,
 	profileUnit,
 	adminUnit,
+	messagesUnit,
 	termsUnit,
 	blacklistUnit,
 	mediaLibraryUnit,

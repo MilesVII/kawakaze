@@ -14,16 +14,18 @@ const ROUTE_TABS: Record<string, string> = {
 	play:     "play",
 	c:        "scenario-page",
 	u:        "user-page",
+	messages: "messages",
 	terms:    "terms"
 };
 /** tabs that set their own title */
-const SELF_TITLED = new Set(["play", "scenario-page", "user-page"]);
+const SELF_TITLED = new Set(["play", "scenario-page", "user-page", "messages"]);
 const TITLES: Record<string, string> = {
 	library: "Library",
 	chats: "Chats",
 	settings: "Settings",
 	profile: "Profile",
 	admin: "Admin",
+	messages: "Messages",
 	"scenario-editor": "Editor",
 	terms: "Terms of use"
 };
@@ -43,7 +45,7 @@ export function navigationUnit() {
 		const tab = currentTab();
 		tabs.tab = tab;
 		document.body.dataset.route = tab;
-		const section = tab === "scenario-editor" ? "library" : tab;
+		const section = tab === "scenario-editor" ? "library" : tab === "messages" ? "profile" : tab;
 		navLinks.forEach(a => {
 			if (a.dataset.nav === section) a.setAttribute("aria-current", "page");
 			else a.removeAttribute("aria-current");

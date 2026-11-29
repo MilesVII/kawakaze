@@ -26,7 +26,7 @@ async function recount(scenarioIds: string[], commentIds: number[]) {
 }
 
 /**
-Admin purge: scenarios, comments and uploaded media of a user. Votes and the account itself stay.
+Admin purge: scenarios, comments, sent messages and uploaded media of a user. Votes and the account itself stay.
 Pictures they uploaded first go even when others have them (forks copy pictures); ones they got from others are only released.
 */
 export async function purgeContent(userId: string): Promise<PurgeResult> {
@@ -43,6 +43,7 @@ export async function purgeContent(userId: string): Promise<PurgeResult> {
 		await trx.deleteFrom("media_uploads").where("user_id", "=", userId).execute();
 		if (original.length) await trx.deleteFrom("media_uploads").where("hash", "in", original.map(m => m.hash)).execute();
 		await trx.deleteFrom("media_refs").where("bio_user_id", "=", userId).execute();
+		await trx.deleteFrom("messages").where("sender_id", "=", userId).execute();
 		await trx.updateTable("users").set({ icon: null, bio: "" }).where("id", "=", userId).execute();
 		return result;
 	});

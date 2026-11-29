@@ -10,6 +10,7 @@ import { errorRoutes } from "./errors";
 import { adminRoutes } from "./routes/admin";
 import { commentRoutes } from "./routes/comments";
 import { meRoutes } from "./routes/me";
+import { messageRoutes } from "./routes/messages";
 import { scenarioRoutes } from "./routes/scenarios";
 import { syncRoutes } from "./routes/sync";
 import { cardSyncRoutes } from "./routes/card-sync";
@@ -61,6 +62,7 @@ export function createApp() {
 	});
 	app.route("/api/scenarios", scenarioRoutes);
 	app.route("/api/me", meRoutes);
+	app.route("/api/messages", messageRoutes);
 	app.route("/api/users", userRoutes);
 	app.route("/api/sync", syncRoutes);
 	app.route("/api/card-sync", cardSyncRoutes);

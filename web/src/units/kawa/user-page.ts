@@ -1,10 +1,11 @@
 import type { PublicUser } from "@shared/api";
-import { api } from "@root/api";
+import { account, api } from "@root/api";
 import { getRoute, navigate, onRoute } from "@root/router";
 import { placeholder, renderMD, updateTitle } from "@root/utils";
 import { makeKawaCardView } from "@views/kawa-card";
 import { onHiddenTagsChange } from "./catalog";
 import { usernameCosmetics } from "@views/user-cosmetics";
+import { messagesLink } from "./messages";
 
 /* Public user page: /u/:username */
 
@@ -21,6 +22,7 @@ export function userPageUnit() {
 	onHiddenTagsChange(() => {
 		if (getRoute()[0] === "u" && shown) render(shown);
 	});
+	account.listen(updateMessageLink);
 	if (getRoute()[0] === "u") load();
 }
 
@@ -35,6 +37,7 @@ async function load() {
 	}
 
 	shown = null;
+	updateMessageLink();
 	content.hidden = true;
 	status.hidden = false;
 	status.textContent = "Loading...";
@@ -50,8 +53,17 @@ async function load() {
 	render(r.value);
 }
 
+/** signed-in users can write to anyone but themselves */
+function updateMessageLink() {
+	const link = document.querySelector<HTMLAnchorElement>("#up-message")!;
+	const me = account.get();
+	link.hidden = !shown || !me || me.id === shown.user.id;
+	if (shown) link.href = messagesLink(shown.user.username);
+}
+
 function render({ user, scenarios }: PublicUser) {
 	updateTitle(user.username);
+	updateMessageLink();
 	document.querySelector<HTMLImageElement>("#up-icon")!.src = placeholder(user.icon);
 	const name = document.querySelector<HTMLElement>("#up-name")!;
 	name.textContent = user.username;

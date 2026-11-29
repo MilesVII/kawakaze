@@ -17,7 +17,9 @@ export type Database = {
 	sync:           SyncTable,
 	card_sync:      CardSyncTable,
 	visitors:       VisitorsTable,
-	visit_days:     VisitDaysTable
+	visit_days:     VisitDaysTable,
+	messages:       MessagesTable,
+	invite_requests: InviteRequestsTable
 };
 
 export type UsersTable = {
@@ -107,15 +109,42 @@ export type CommentsTable = {
 	created_at: number
 };
 
+/** a comment notification has scenario_id and comment_id; a message one has message_id */
 export type NotificationsTable = {
 	id: Generated<number>,
 	user_id: string,
-	kind: "mention" | "comment",
+	kind: "mention" | "comment" | "message",
 	actor_id: string | null,
-	scenario_id: string,
-	comment_id: number,
+	scenario_id: string | null,
+	comment_id: number | null,
+	message_id: number | null,
 	created_at: number,
 	read_at: number | null
+};
+
+/** a personal message; a thread is every message between two users, both ways */
+export type MessagesTable = {
+	id: Generated<number>,
+	sender_id: string,
+	recipient_id: string,
+	body: string,
+	/** set on the copies of an invite request sent to admins */
+	request_id: number | null,
+	created_at: number
+};
+
+export type InviteRequestsTable = {
+	id: Generated<number>,
+	user_id: string,
+	body: string,
+	/** profiles on other platforms, free text */
+	links: Generated<string>,
+	status: Generated<"pending" | "approved" | "rejected">,
+	created_at: number,
+	decided_at: number | null,
+	decided_by: string | null,
+	/** the invite issued on approval */
+	invite_token: string | null
 };
 
 export type MediaTable = {
