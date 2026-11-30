@@ -3,7 +3,10 @@ import { mudcrack } from "rampike";
 import { userLink } from "@units/kawa/catalog";
 
 const STICKERS_MAP: Record<string, string> = {
-	thinkfast: "fb.png"
+	thinkfast: "fb.png",
+	f0: "f0.gif",
+	f1: "f1.gif",
+	f2: "f2.gif"
 };
 const STICKER_LIMIT = 3;
 
