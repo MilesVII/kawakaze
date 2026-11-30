@@ -2,7 +2,7 @@ import type { BlockedUser, Conversation, MailMessage, Page, Thread } from "@shar
 import { LIMITS } from "@shared/api";
 import { RampikePagination } from "@rampike/pagination";
 import { account, api } from "@root/api";
-import { getRoute, navigate, onRoute } from "@root/router";
+import { getRoute, navigate } from "@root/router";
 import { placeholder, updateTitle } from "@root/utils";
 import { mudcrack } from "rampike";
 import { placeholderView } from "@views/common";
@@ -10,14 +10,23 @@ import { makeMailMessageView } from "@views/mail-message";
 import { toast } from "@units/toasts";
 import { relativeTime, userLink } from "./catalog";
 
-/* /messages: the inbox; /messages/:username: the thread with that user */
+/*
+The messages tab of the profile: the inbox, or the thread with one user at /profile/messages/:username.
+The profile unit loads it like its other tabs; threads have their own address so they can be linked to.
+*/
 
 const pages = { inbox: 0, thread: 0 };
 /** whose thread the thread page shows, so paging and sending stay on it */
 let threadWith: string | null = null;
 
 export function messagesLink(username: string) {
-	return `/messages/${encodeURIComponent(username)}`;
+	return `/profile/messages/${encodeURIComponent(username)}`;
+}
+
+/** the user whose thread the address points at, null for the inbox */
+function routeThread() {
+	const route = getRoute();
+	return route[0] === "profile" && route[1] === "messages" ? route[2] ?? null : null;
 }
 
 /** blocks or unblocks a user, asking first before a block; resolves to whether they're blocked now, null if nothing changed */
@@ -43,7 +52,7 @@ export function messagesUnit() {
 	const inboxPager  = document.querySelector<RampikePagination>("#msg-inbox-pager")!;
 	const threadPager = document.querySelector<RampikePagination>("#msg-thread-pager")!;
 
-	back.addEventListener("click", () => navigate("/messages"));
+	back.addEventListener("click", () => navigate("/profile/messages"));
 	document.querySelector<HTMLButtonElement>("#msg-unblock")!.addEventListener("click", async () => {
 		if (threadWith && await toggleBlock(threadWith, true) !== null) loadThread();
 	});
@@ -64,23 +73,14 @@ export function messagesUnit() {
 		pages.thread = threadPager.page;
 		loadThread();
 	});
-
-	onRoute(load);
-	account.listenIdentity(() => {
-		if (getRoute()[0] === "messages") load();
-	});
-	if (getRoute()[0] === "messages") load();
 }
 
-async function load() {
-	if (getRoute()[0] !== "messages") return;
-	const name = getRoute()[1] ?? null;
-	const me = await account.ready();
-	document.querySelector<HTMLElement>("#msg-signed-out")!.hidden = !!me;
-	document.querySelector<HTMLElement>("#msg-inbox")!.hidden = !me || !!name;
-	document.querySelector<HTMLElement>("#msg-thread")!.hidden = !me || !name;
-	document.querySelector<HTMLElement>("#msg-back")!.hidden = !name;
-	if (!me) return;
+/** shows the inbox or the thread the address points at; called by the profile unit when the tab is shown */
+export function loadMessages() {
+	if (!account.get()) return;
+	const name = routeThread();
+	document.querySelector<HTMLElement>("#msg-inbox")!.hidden = !!name;
+	document.querySelector<HTMLElement>("#msg-thread")!.hidden = !name;
 
 	if (name) {
 		if (name.toLowerCase() !== threadWith?.toLowerCase()) {
@@ -92,7 +92,6 @@ async function load() {
 		loadThread();
 	} else {
 		threadWith = null;
-		setTitle("Messages");
 		loadInbox();
 	}
 }
@@ -108,7 +107,7 @@ async function loadInbox() {
 	const list  = document.querySelector<HTMLElement>("#msg-conversations")!;
 	const pager = document.querySelector<RampikePagination>("#msg-inbox-pager")!;
 	const r = await api<Page<Conversation>>("GET", `/api/messages?page=${pages.inbox}`);
-	if (getRoute()[0] !== "messages" || getRoute()[1]) return;
+	if (routeThread()) return;
 	if (!r.success) return list.replaceChildren(placeholderView(r.error));
 
 	list.replaceChildren(...r.value.items.map(conversationView));

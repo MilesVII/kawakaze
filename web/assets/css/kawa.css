@@ -192,13 +192,9 @@ body[data-route="play"] .nav {
 	min-width: 0;
 	word-break: break-word;
 }
-.kawa-tab-buttons > ram-tab-button, .kawa-tab-buttons > .kawa-tab-link {
+.kawa-tab-buttons > ram-tab-button {
 	display: block;
 	padding-inline: var(--dims-reg);
-}
-.kawa-tab-link {
-	color: inherit;
-	text-decoration: none;
 }
 ram-tab-button[tab-active] {
 	border-color: var(--color-accent);
@@ -423,11 +419,6 @@ input[type="number"] {
 }
 .kawa-unread {
 	border-color: var(--color-accent);
-}
-/* your own messages in a thread sit a little to the side, mailbox style */
-.kawa-message-mine {
-	margin-inline-start: var(--dims-huge);
-	border-style: dashed;
 }
 .kawa-conversation {
 	color: inherit;

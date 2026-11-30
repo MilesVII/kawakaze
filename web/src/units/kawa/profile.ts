@@ -8,17 +8,17 @@ import { optimizeToWEBP } from "@root/optimizer";
 import { idb } from "@root/persist";
 import { getQuery, getRoute, navigate, onRoute } from "@root/router";
 import type { Result } from "@root/types";
-import { nothrowAsync, placeholder, renderMD } from "@root/utils";
+import { nothrowAsync, placeholder, renderMD, updateTitle } from "@root/utils";
 import { mudcrack } from "rampike";
 import { placeholderView } from "@views/common";
 import { makeCommentView } from "@views/comment";
 import { toast } from "@units/toasts";
 import { relativeTime, saveToLibrary, scenarioLink, userLink } from "./catalog";
 import { forgetUserPage } from "./user-page";
-import { messagesLink } from "./messages";
+import { loadMessages, messagesLink } from "./messages";
 import { RampikeKon } from "@rampike/kon";
 
-/* /profile: sign-in for guests, five tabs for signed-in users */
+/* /profile: sign-in for guests, six tabs for signed-in users; /profile/messages[/:username] opens the messages tab */
 
 const PROVIDER_NAMES = { github: "GitHub", google: "Google" } as const;
 const pages = { comments: 0, notifications: 0 };
@@ -68,7 +68,13 @@ export function profileUnit() {
 
 	// load tab contents lazily, when they're picked
 	new MutationObserver(() => {
-		if (getRoute()[0] === "profile") loadTab(tabs.tab);
+		if (getRoute()[0] !== "profile") return;
+		// only message threads have an address of their own: leaving the tab leaves it too
+		if (tabs.tab !== "messages" && getRoute()[1] === "messages") {
+			history.replaceState(null, "", "/profile");
+			updateTitle("Profile");
+		}
+		loadTab(tabs.tab);
 	}).observe(tabs, { attributes: true, attributeFilter: ["tab"] });
 
 	account.listen(render);
@@ -82,12 +88,24 @@ export function profileUnit() {
 	onRoute(() => {
 		if (getRoute()[0] !== "profile") return;
 		showError();
+		// switching tabs loads the new one through the observer
+		const switched = followRoute(tabs);
 		if (account.get()) {
 			account.refresh();
-			loadTab(tabs.tab);
+			if (!switched) loadTab(tabs.tab);
 		}
 	});
-	if (getRoute()[0] === "profile") showError();
+	if (getRoute()[0] === "profile") {
+		showError();
+		followRoute(tabs);
+	}
+}
+
+/** /profile/messages[/:username] picks the messages tab; true when that switched tabs */
+function followRoute(tabs: RampikeTabs) {
+	if (getRoute()[1] !== "messages" || tabs.tab === "messages") return false;
+	tabs.tab = "messages";
+	return true;
 }
 
 function renderProviders() {
@@ -145,6 +163,7 @@ function loadTab(tab: string) {
 	if (tab === "comments") loadComments();
 	if (tab === "characters") loadCharacters();
 	if (tab === "notifications") loadNotifications();
+	if (tab === "messages") loadMessages();
 	if (tab === "sessions") loadSessions();
 }
 

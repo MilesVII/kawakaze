@@ -627,7 +627,7 @@
 							<ram-tab-button for="profile-tabs" tab="comments" class="lineout pointer">comments</ram-tab-button>
 							<ram-tab-button for="profile-tabs" tab="characters" class="lineout pointer">characters</ram-tab-button>
 							<ram-tab-button for="profile-tabs" tab="notifications" class="lineout pointer">notifications <span id="profile-unread"></span></ram-tab-button>
-							<a href="/messages" class="lineout pointer kawa-tab-link">messages <span id="profile-unread-messages"></span></a>
+							<ram-tab-button for="profile-tabs" tab="messages" class="lineout pointer">messages <span id="profile-unread-messages"></span></ram-tab-button>
 							<ram-tab-button for="profile-tabs" tab="sessions" class="lineout pointer">sessions</ram-tab-button>
 						</div>
 						<ram-tabs id="profile-tabs" tab="edit">
@@ -693,6 +693,39 @@
 								<div id="profile-notifications" class="list"></div>
 								<ram-page id="profile-notifications-pager" class="row-compact baseline float-center" class-buttons="lineout"></ram-page>
 							</ram-tab>
+							<ram-tab key="messages">
+								<div id="msg-inbox" class="list" hidden>
+									<div class="hint">Personal messages. To write to someone new, open their profile.</div>
+									<div id="msg-conversations" class="list"></div>
+									<ram-page id="msg-inbox-pager" class="row-compact baseline float-center" class-buttons="lineout"></ram-page>
+									<details id="msg-blocks-details">
+										<summary class="hint">Blocked users</summary>
+										<div class="list">
+											<div class="hint">Blocked users can't write to you, and you can't write to them. You get no notifications from them, and their comments show up collapsed. Block someone from their profile page.</div>
+											<div id="msg-blocks" class="list"></div>
+										</div>
+									</details>
+								</div>
+								<div id="msg-thread" class="list" hidden>
+									<div class="row align-center">
+										<button class="lineout fit" id="msg-back">inbox</button>
+										<div id="msg-title"></div>
+									</div>
+									<div id="msg-status" class="row align-center placeholder" hidden>
+										<div id="msg-status-text" class="grow"></div>
+										<button id="msg-unblock" class="lineout fit no-shrink" hidden>unblock</button>
+									</div>
+									<div id="msg-form" class="list">
+										<textarea id="msg-body" class="lineout" placeholder="Write a message. Mention someone with @username to link their profile"></textarea>
+										<div class="row align-center">
+											<div id="msg-counter" class="hint float-end"></div>
+											<button id="msg-send" class="lineout fit">send</button>
+										</div>
+									</div>
+									<div id="msg-list" class="list"></div>
+									<ram-page id="msg-thread-pager" class="row-compact baseline float-center" class-buttons="lineout"></ram-page>
+								</div>
+							</ram-tab>
 							<ram-tab key="sessions">
 								<div id="profile-sessions" class="list"></div>
 								<hr/>
@@ -707,42 +740,6 @@
 								</details>
 							</ram-tab>
 						</ram-tabs>
-					</div>
-				</div>
-			</ram-tab>
-			<ram-tab key="messages">
-				<div class="topbar row shadow">
-					<button class="lineout fit" id="msg-back" hidden>inbox</button>
-					<div id="msg-title">Messages</div>
-				</div>
-				<div class="main col pad float-center low-pad">
-					<div id="msg-signed-out" class="placeholder" hidden>Sign in to send and receive messages</div>
-					<div id="msg-inbox" class="list" hidden>
-						<div class="hint">Personal messages. To write to someone new, open their profile.</div>
-						<div id="msg-conversations" class="list"></div>
-						<ram-page id="msg-inbox-pager" class="row-compact baseline float-center" class-buttons="lineout"></ram-page>
-						<details id="msg-blocks-details">
-							<summary class="hint">Blocked users</summary>
-							<div class="list">
-								<div class="hint">Blocked users can't write to you, and you can't write to them. You get no notifications from them, and their comments show up collapsed. Block someone from their profile page.</div>
-								<div id="msg-blocks" class="list"></div>
-							</div>
-						</details>
-					</div>
-					<div id="msg-thread" class="list" hidden>
-						<div id="msg-status" class="row align-center placeholder" hidden>
-							<div id="msg-status-text" class="grow"></div>
-							<button id="msg-unblock" class="lineout fit no-shrink" hidden>unblock</button>
-						</div>
-						<div id="msg-form" class="list">
-							<textarea id="msg-body" class="lineout" placeholder="Write a message. Mention someone with @username to link their profile"></textarea>
-							<div class="row align-center">
-								<div id="msg-counter" class="hint float-end"></div>
-								<button id="msg-send" class="lineout fit">send</button>
-							</div>
-						</div>
-						<div id="msg-list" class="list"></div>
-						<ram-page id="msg-thread-pager" class="row-compact baseline float-center" class-buttons="lineout"></ram-page>
 					</div>
 				</div>
 			</ram-tab>

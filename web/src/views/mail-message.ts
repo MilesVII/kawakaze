@@ -20,7 +20,6 @@ export function makeMailMessageView(message: MailMessage, link: string, handlers
 			? [mudcrack({ tagName: "span", className: "kawa-accent", contents: REQUEST_STATUS[message.request.status] })]
 			: undefined
 	});
-	root.classList.toggle("kawa-message-mine", message.mine);
 
 	if (handlers.delete && message.canDelete) {
 		r.delete.hidden = false;
