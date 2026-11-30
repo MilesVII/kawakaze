@@ -588,6 +588,7 @@
 				<div class="topbar row shadow">
 					<button class="lineout fit" id="up-back">back</button>
 					<a class="lineout fit" id="up-message" hidden>send a message</a>
+					<button class="lineout fit" id="up-block" hidden>block</button>
 				</div>
 				<div class="col pad">
 					<div id="up-status" class="placeholder main float-center" hidden></div>
@@ -720,9 +721,19 @@
 						<div class="hint">Personal messages. To write to someone new, open their profile.</div>
 						<div id="msg-conversations" class="list"></div>
 						<ram-page id="msg-inbox-pager" class="row-compact baseline float-center" class-buttons="lineout"></ram-page>
+						<details id="msg-blocks-details">
+							<summary class="hint">Blocked users</summary>
+							<div class="list">
+								<div class="hint">Blocked users can't write to you, and you can't write to them. You get no notifications from them, and their comments show up collapsed. Block someone from their profile page.</div>
+								<div id="msg-blocks" class="list"></div>
+							</div>
+						</details>
 					</div>
 					<div id="msg-thread" class="list" hidden>
-						<div id="msg-status" class="placeholder" hidden></div>
+						<div id="msg-status" class="row align-center placeholder" hidden>
+							<div id="msg-status-text" class="grow"></div>
+							<button id="msg-unblock" class="lineout fit no-shrink" hidden>unblock</button>
+						</div>
 						<div id="msg-form" class="list">
 							<textarea id="msg-body" class="lineout" placeholder="Write a message. Mention someone with @username to link their profile"></textarea>
 							<div class="row align-center">

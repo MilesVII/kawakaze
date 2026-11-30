@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { sql } from "kysely";
 import type { PublicUser } from "@shared/api";
 import type { AppEnv } from "../auth";
+import { blockedAmong } from "../blocks";
 import { authorsFor, toListItem } from "../catalog";
 import { db } from "../db";
 import { findUserByName, userRef } from "../users";
@@ -30,12 +31,17 @@ export async function publicUser(username: string): Promise<PublicUser | null> {
 			...userRef(user),
 			bio: user.bio,
 			createdAt: user.created_at,
+			isAdmin: Boolean(user.is_admin),
 			isCreator: Boolean(user.is_creator)
 		},
-		scenarios: rows.map(r => toListItem(r, users))
+		scenarios: rows.map(r => toListItem(r, users)),
+		blocked: false
 	};
 }
 
 userRoutes.get("/:username", async c => {
-	return c.json(ensure(await publicUser(c.req.param("username")), 404, "user not found"));
+	const found = ensure(await publicUser(c.req.param("username")), 404, "user not found");
+	const viewer = c.get("user");
+	if (viewer) found.blocked = (await blockedAmong(viewer.id, [found.user.id])).size > 0;
+	return c.json(found);
 });

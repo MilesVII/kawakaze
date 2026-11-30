@@ -3,6 +3,7 @@ import { sql } from "kysely";
 import type { Conversation, InviteRequestStatus, MailMessage, Thread } from "@shared/api";
 import { LIMITS, PER_PAGE } from "@shared/api";
 import { requireUser, type AppEnv } from "../auth";
+import { blockState, cantWrite } from "../blocks";
 import { db } from "../db";
 import type { User } from "../db/schema";
 import { sendMessage, unreadMessages } from "../messages";
@@ -116,7 +117,9 @@ messageRoutes.get("/with/:username", async c => {
 
 	const thread: Thread = {
 		with: userRef(other),
-		messages: makePage(await toMailMessages(rows, me), page, total)
+		messages: makePage(await toMailMessages(rows, me), page, total),
+		blocked: (await blockState(me.id, other.id)).blocking,
+		cantWrite: await cantWrite(me, other)
 	};
 	return c.json(thread);
 });
@@ -128,6 +131,8 @@ messageRoutes.post("/with/:username", async c => {
 	const body: string = isString(payload?.body) ? payload.body.trim() : "";
 	if (!body) fail(400, "message is empty");
 	if (body.length > LIMITS.message) fail(400, `messages are limited to ${LIMITS.message} characters`);
+	const refused = await cantWrite(me, other);
+	if (refused) fail(403, refused);
 	if (!sendLimit(me.id)) fail(429, "slow down");
 
 	const id = await sendMessage(db, me.id, other.id, body);

@@ -1,4 +1,4 @@
-import type { Conversation, MailMessage, Page, Thread } from "@shared/api";
+import type { BlockedUser, Conversation, MailMessage, Page, Thread } from "@shared/api";
 import { LIMITS } from "@shared/api";
 import { RampikePagination } from "@rampike/pagination";
 import { account, api } from "@root/api";
@@ -20,6 +20,21 @@ export function messagesLink(username: string) {
 	return `/messages/${encodeURIComponent(username)}`;
 }
 
+/** blocks or unblocks a user, asking first before a block; resolves to whether they're blocked now, null if nothing changed */
+export async function toggleBlock(username: string, blocked: boolean): Promise<boolean | null> {
+	if (!blocked && !confirm(
+		`Block ${username}? Neither of you will be able to write to the other, ` +
+		"you won't get notifications from them, and their comments will show up collapsed."
+	)) return null;
+	const r = await api(blocked ? "DELETE" : "PUT", `/api/me/blocks/${encodeURIComponent(username)}`);
+	if (!r.success) {
+		toast(r.error);
+		return null;
+	}
+	toast(blocked ? `${username} is unblocked` : `${username} is blocked`);
+	return !blocked;
+}
+
 export function messagesUnit() {
 	const back        = document.querySelector<HTMLButtonElement>("#msg-back")!;
 	const body        = document.querySelector<HTMLTextAreaElement>("#msg-body")!;
@@ -29,6 +44,9 @@ export function messagesUnit() {
 	const threadPager = document.querySelector<RampikePagination>("#msg-thread-pager")!;
 
 	back.addEventListener("click", () => navigate("/messages"));
+	document.querySelector<HTMLButtonElement>("#msg-unblock")!.addEventListener("click", async () => {
+		if (threadWith && await toggleBlock(threadWith, true) !== null) loadThread();
+	});
 	body.addEventListener("input", () => {
 		const n = body.value.trim().length;
 		counter.textContent = n > LIMITS.message * .8 ? `${n}/${LIMITS.message}` : "";
@@ -96,6 +114,37 @@ async function loadInbox() {
 	list.replaceChildren(...r.value.items.map(conversationView));
 	if (r.value.items.length === 0) list.append(placeholderView("No messages yet"));
 	setPager(pager, r.value);
+	loadBlocks();
+}
+
+async function loadBlocks() {
+	const list = document.querySelector<HTMLElement>("#msg-blocks")!;
+	const r = await api<BlockedUser[]>("GET", "/api/me/blocks");
+	if (!r.success) return list.replaceChildren(placeholderView(r.error));
+	list.replaceChildren(...r.value.map(b => mudcrack({
+		className: "lineout row align-center kawa-row",
+		contents: [
+			mudcrack({ tagName: "img", className: "avatar", attributes: { src: placeholder(b.user.icon), alt: "" } }),
+			mudcrack({
+				className: "list grow",
+				contents: [
+					mudcrack({ tagName: "a", attributes: { href: userLink(b.user.username) }, contents: b.user.username }),
+					mudcrack({ className: "hint", contents: `blocked ${relativeTime(b.blockedAt)}` })
+				]
+			}),
+			mudcrack({
+				tagName: "button",
+				className: "lineout no-shrink",
+				contents: "unblock",
+				events: {
+					click: async () => {
+						if (await toggleBlock(b.user.username, true) !== null) loadBlocks();
+					}
+				}
+			})
+		]
+	})));
+	if (r.value.length === 0) list.append(placeholderView("Nobody is blocked"));
 }
 
 function conversationView(c: Conversation) {
@@ -129,15 +178,19 @@ async function loadThread() {
 	if (!name) return;
 	const list   = document.querySelector<HTMLElement>("#msg-list")!;
 	const pager  = document.querySelector<RampikePagination>("#msg-thread-pager")!;
-	const status = document.querySelector<HTMLElement>("#msg-status")!;
-	const form   = document.querySelector<HTMLElement>("#msg-form")!;
+	const status  = document.querySelector<HTMLElement>("#msg-status")!;
+	const text    = document.querySelector<HTMLElement>("#msg-status-text")!;
+	const unblock = document.querySelector<HTMLButtonElement>("#msg-unblock")!;
+	const form    = document.querySelector<HTMLElement>("#msg-form")!;
 	const r = await api<Thread>("GET", `/api/messages/with/${encodeURIComponent(name)}?page=${pages.thread}`);
 	if (threadWith !== name) return;
-	status.hidden = r.success;
-	form.hidden = !r.success;
+	const cantWrite = r.success ? r.value.cantWrite : r.error;
+	status.hidden = !cantWrite;
+	text.textContent = cantWrite;
+	unblock.hidden = !r.success || !r.value.blocked;
+	form.hidden = !!cantWrite;
 	if (!r.success) {
 		setTitle("Messages");
-		status.textContent = r.error;
 		list.replaceChildren();
 		pager.style.display = "none";
 		return;

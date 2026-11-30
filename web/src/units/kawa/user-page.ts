@@ -5,7 +5,7 @@ import { placeholder, renderMD, updateTitle } from "@root/utils";
 import { makeKawaCardView } from "@views/kawa-card";
 import { onHiddenTagsChange } from "./catalog";
 import { usernameCosmetics } from "@views/user-cosmetics";
-import { messagesLink } from "./messages";
+import { messagesLink, toggleBlock } from "./messages";
 
 /* Public user page: /u/:username */
 
@@ -22,7 +22,22 @@ export function userPageUnit() {
 	onHiddenTagsChange(() => {
 		if (getRoute()[0] === "u" && shown) render(shown);
 	});
+	document.querySelector<HTMLButtonElement>("#up-block")!.addEventListener("click", async () => {
+		if (!shown) return;
+		const user = shown;
+		const blocked = await toggleBlock(user.user.username, user.blocked);
+		if (blocked === null) return;
+		user.blocked = blocked;
+		if (shown === user) updateMessageLink();
+	});
 	account.listen(updateMessageLink);
+	// the signed-in user changed: whether they blocked this user changes too (the first call is the initial sign-in state)
+	let identityKnown = false;
+	account.listenIdentity(() => {
+		if (!identityKnown) return void (identityKnown = true);
+		shown = null;
+		if (getRoute()[0] === "u") load();
+	});
 	if (getRoute()[0] === "u") load();
 }
 
@@ -53,11 +68,15 @@ async function load() {
 	render(r.value);
 }
 
-/** signed-in users can write to anyone but themselves */
+/** signed-in users can write to anyone but themselves and block anyone but themselves and admins */
 function updateMessageLink() {
-	const link = document.querySelector<HTMLAnchorElement>("#up-message")!;
+	const link  = document.querySelector<HTMLAnchorElement>("#up-message")!;
+	const block = document.querySelector<HTMLButtonElement>("#up-block")!;
 	const me = account.get();
-	link.hidden = !shown || !me || me.id === shown.user.id;
+	const other = !!shown && !!me && me.id !== shown.user.id;
+	link.hidden = !other || !!shown?.blocked;
+	block.hidden = !other || (!!shown?.user.isAdmin && !shown.blocked);
+	block.textContent = shown?.blocked ? "unblock" : "block";
 	if (shown) link.href = messagesLink(shown.user.username);
 }
 

@@ -1,14 +1,15 @@
 import { Hono } from "hono";
 import { sql } from "kysely";
-import type { CommentWithScenario, Notification, SessionInfo } from "@shared/api";
+import type { BlockedUser, CommentWithScenario, Notification, SessionInfo } from "@shared/api";
 import { LIMITS, PER_PAGE, USERNAME_RE } from "@shared/api";
 import { requireCreator, requireUser, signOut, type AppEnv } from "../auth";
+import { block, unblock } from "../blocks";
 import { authorsFor, invalidateHome, reindexAuthor, toMeta } from "../catalog";
 import { db } from "../db";
 import { mediaLibrary, releaseMedia, storePicture } from "../media";
 import { setBioRefs } from "../media-refs";
 import { deleteAccount } from "../purge";
-import { findUserByName, toMe, usersById } from "../users";
+import { findUserByName, toMe, userRef, usersById } from "../users";
 import { clampVote, ensure, fail, isString, isStringArray, makePage, pageParam, readJSON } from "../util";
 import { commentsQuery, toComments } from "./comments";
 import { createRequest, latestRequest } from "../invite-requests";
@@ -288,3 +289,27 @@ meRoutes.delete("/sessions/:id", async c => {
 	return c.json({ ok: true });
 });
 
+meRoutes.get("/blocks", async c => {
+	const user = requireUser(c);
+	const rows = await db
+		.selectFrom("blocks")
+		.innerJoin("users", "users.id", "blocks.blocked_id")
+		.select(["users.id", "users.username", "users.icon", "users.cosmetics", "blocks.created_at"])
+		.where("blocks.blocker_id", "=", user.id)
+		.orderBy("blocks.created_at", "desc")
+		.execute();
+	const blocks: BlockedUser[] = rows.map(r => ({ user: userRef(r), blockedAt: r.created_at }));
+	return c.json(blocks);
+});
+
+meRoutes.put("/blocks/:username", async c => {
+	const user = requireUser(c);
+	await block(user, ensure(await findUserByName(c.req.param("username")), 404, "user not found"));
+	return c.json({ ok: true });
+});
+
+meRoutes.delete("/blocks/:username", async c => {
+	const user = requireUser(c);
+	await unblock(user, ensure(await findUserByName(c.req.param("username")), 404, "user not found"));
+	return c.json({ ok: true });
+});

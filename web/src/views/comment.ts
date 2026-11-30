@@ -28,6 +28,22 @@ export function makeCommentView(comment: Comment, options: CommentOptions, handl
 			: undefined
 	});
 
+	if (comment.authorBlocked) {
+		r.body.hidden = true;
+		const show: HTMLElement = mudcrack({
+			tagName: "button",
+			className: "strip ghost pointer hint fit",
+			contents: "you blocked this user · show the comment",
+			events: {
+				click: () => {
+					r.body.hidden = false;
+					show.remove();
+				}
+			}
+		});
+		r.body.before(show);
+	}
+
 	if (handlers.vote)
 		r.votes.replaceChildren(makeVoteView({ score: comment.score, myVote: comment.myVote }, options.canVote, handlers.vote));
 	else

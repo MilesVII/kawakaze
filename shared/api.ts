@@ -180,7 +180,9 @@ export type Comment = {
 	createdAt: number,
 	score: number,
 	myVote: Vote,
-	canDelete: boolean
+	canDelete: boolean,
+	/** the viewer blocked the author: shown collapsed */
+	authorBlocked: boolean
 };
 export type CommentWithScenario = Comment & { scenarioTitle: string };
 
@@ -209,6 +211,10 @@ POST   /api/me/invite-request     { message: string, links?: string } -> InviteR
                                   Also sent as a message to every admin; one pending request at a time, not for creators.
 GET    /api/me/sessions           -> SessionInfo[]
 DELETE /api/me/sessions/:id       -> { ok: true }
+GET    /api/me/blocks             -> BlockedUser[], newest first
+PUT    /api/me/blocks/:username   -> { ok: true }; not for admins. Neither side can write to the other (admins still can),
+                                  the blocker gets no notifications from them and sees their comments collapsed.
+DELETE /api/me/blocks/:username   -> { ok: true }
 */
 export type Me = UserRef & {
 	bio: string,
@@ -274,13 +280,19 @@ export type SessionInfo = {
 	lastSeenAt: number,
 	userAgent: string
 };
+export type BlockedUser = {
+	user: UserRef,
+	blockedAt: number
+};
 
 // ---- users ----
 
 /** GET /api/users/:username */
 export type PublicUser = {
-	user: UserRef & { bio: string, createdAt: number, isCreator: boolean },
-	scenarios: ScenarioListItem[]
+	user: UserRef & { bio: string, createdAt: number, isAdmin: boolean, isCreator: boolean },
+	scenarios: ScenarioListItem[],
+	/** the viewer blocked this user; false for anonymous viewers */
+	blocked: boolean
 };
 
 // ---- messages ----
@@ -290,7 +302,7 @@ Personal messages between signed-in users, mailbox style. A thread is everything
 Each message also makes a "message" notification for its recipient.
 GET    /api/messages?page=                 -> Page<Conversation>, most recent first
 GET    /api/messages/with/:username?page=  -> Thread, newest first; marks the user's messages to you as read
-POST   /api/messages/with/:username        { body: string } -> MailMessage
+POST   /api/messages/with/:username        { body: string } -> MailMessage; 403 when either of you blocked the other
 DELETE /api/messages/:id                   -> { ok: true } (sender, admin); gone for both sides
 */
 export type MailMessage = {
@@ -310,7 +322,11 @@ export type Conversation = {
 };
 export type Thread = {
 	with: UserRef,
-	messages: Page<MailMessage>
+	messages: Page<MailMessage>,
+	/** you blocked them */
+	blocked: boolean,
+	/** why you can't write to them (a block either way), or null */
+	cantWrite: string | null
 };
 
 // ---- chat sync ----

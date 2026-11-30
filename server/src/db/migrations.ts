@@ -315,6 +315,19 @@ const messages: Migration = {
 	}
 };
 
+/** blocks: a user hiding another from their mailbox, notifications and comments, see blocks.ts */
+const blocks: Migration = {
+	async up(db) {
+		await sql.raw(`create table blocks (
+			blocker_id text not null references users(id) on delete cascade,
+			blocked_id text not null references users(id) on delete cascade,
+			created_at integer not null,
+			primary key (blocker_id, blocked_id)
+		) without rowid`).execute(db);
+		await sql.raw(`create index blocks_blocked on blocks(blocked_id)`).execute(db);
+	}
+};
+
 const migrations: Record<string, Migration> = {
 	"0001_init": init,
 	"0002_media_library": mediaLibrary,
@@ -324,7 +337,8 @@ const migrations: Record<string, Migration> = {
 	"0006_user_cosmetics": userCosmetics,
 	"0007_visits": visits,
 	"0008_delist_note": delistNote,
-	"0009_messages": messages
+	"0009_messages": messages,
+	"0010_blocks": blocks
 };
 
 const provider: MigrationProvider = {

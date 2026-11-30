@@ -3,6 +3,7 @@ import { sql } from "kysely";
 import type { Comment } from "@shared/api";
 import { LIMITS, MENTION_RE, PER_PAGE } from "@shared/api";
 import { requireUser, type AppEnv } from "../auth";
+import { blockedAmong, blockersAmong } from "../blocks";
 import { invalidateHome } from "../catalog";
 import { config } from "../config";
 import { db } from "../db";
@@ -28,7 +29,11 @@ export type CommentRow = {
 
 /** Rows (joined with scenarios.owner_id) -> API comments from the viewer's point of view */
 export async function toComments(rows: CommentRow[], viewer: User | null): Promise<Comment[]> {
-	const users = await usersById(rows.map(r => r.user_id).filter(id => id) as string[]);
+	const authorIds = rows.map(r => r.user_id).filter(id => id) as string[];
+	const [users, blocked] = await Promise.all([
+		usersById(authorIds),
+		viewer ? blockedAmong(viewer.id, authorIds) : new Set<string>()
+	]);
 	const votes = new Map<number, number>();
 	if (viewer && rows.length > 0) {
 		const vs = await db
@@ -47,7 +52,8 @@ export async function toComments(rows: CommentRow[], viewer: User | null): Promi
 		createdAt: r.created_at,
 		score: r.score,
 		myVote: clampVote(votes.get(r.id)),
-		canDelete: Boolean(viewer && (viewer.is_admin || viewer.id === r.user_id || viewer.id === r.owner_id))
+		canDelete: Boolean(viewer && (viewer.is_admin || viewer.id === r.user_id || viewer.id === r.owner_id)),
+		authorBlocked: r.user_id !== null && blocked.has(r.user_id)
 	}));
 }
 
@@ -146,7 +152,11 @@ commentRoutes.post("/scenarios/:id/comments", async c => {
 		for (const u of users) recipients.set(u.id, "mention");
 	}
 	if (!recipients.has(scenario.owner_id)) recipients.set(scenario.owner_id, "comment");
-	if (user) recipients.delete(user.id);
+	if (user) {
+		recipients.delete(user.id);
+		// people who blocked the author don't hear from them
+		for (const id of await blockersAmong(user.id, recipients.keys())) recipients.delete(id);
+	}
 	if (recipients.size > 0) {
 		await db
 			.insertInto("notifications")

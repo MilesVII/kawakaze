@@ -19,7 +19,8 @@ export type Database = {
 	visitors:       VisitorsTable,
 	visit_days:     VisitDaysTable,
 	messages:       MessagesTable,
-	invite_requests: InviteRequestsTable
+	invite_requests: InviteRequestsTable,
+	blocks:          BlocksTable
 };
 
 export type UsersTable = {
@@ -145,6 +146,13 @@ export type InviteRequestsTable = {
 	decided_by: string | null,
 	/** the invite issued on approval */
 	invite_token: string | null
+};
+
+/** blocker_id doesn't want to hear from blocked_id */
+export type BlocksTable = {
+	blocker_id: string,
+	blocked_id: string,
+	created_at: number
 };
 
 export type MediaTable = {
