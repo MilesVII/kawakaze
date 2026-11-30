@@ -37,6 +37,7 @@ export function normalizeTags(tags: string[]) {
 	return Array.from(new Set(clean.filter(t => t)));
 }
 export const MENTION_RE = /(^|[^a-zA-Z0-9_-])@([a-zA-Z0-9_-]{3,24})/g;
+export const STICKER_RE = /::([a-z]+)/g;
 export const PER_PAGE = 24;
 
 // ---- scenario format ----

@@ -445,6 +445,13 @@ input[type="number"] {
 .kawa-synced {
 	border-style: dashed;
 }
+.kawa-sticker {
+	width: 128px;
+	border-radius: var(--dims-smol);
+	height: auto;
+	aspect-ratio: 1/1;
+	object-fit: contain;
+}
 
 /* ---- profile ---- */
 
