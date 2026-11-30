@@ -437,7 +437,7 @@ input[type="number"] {
 	border-style: dashed;
 }
 .kawa-sticker {
-	width: 128px;
+	width: 200px;
 	border-radius: var(--dims-smol);
 	height: auto;
 	aspect-ratio: 1/1;
