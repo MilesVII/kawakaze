@@ -5,7 +5,7 @@ Assumes Ubuntu 24.04, a domain pointing at the VPS, and the repo at `/opt/kawaka
 1. Node 24 and nginx:
    ```
    curl -fsSL https://deb.nodesource.com/setup_24.x | sudo bash -
-   sudo apt install -y nodejs nginx certbot python3-certbot-nginx sqlite3
+   sudo apt install -y nodejs nginx certbot python3-certbot-nginx sqlite3 rsync
    ```
 2. User and code:
    ```
@@ -47,8 +47,26 @@ sudo systemctl stop kawakaze && sudo systemctl enable --now kawakaze.socket && s
 
 ## Backups
 
-The database is in WAL mode; copy it with sqlite's online backup rather than `cp`:
+`deploy/backup.sh` takes a consistent snapshot of the database while the app runs, checks it with sqlite's integrity
+check, gzips it into `/var/backups/kawakaze/db/` and mirrors `data/media/` into `/var/backups/kawakaze/media/`.
+Snapshots older than 14 days are deleted; pictures in the mirror are kept, so older snapshots still have theirs.
+Run it nightly from root's crontab (`sudo crontab -e`):
 ```
-sqlite3 /opt/kawakaze/data/kawakaze.db ".backup '/var/backups/kawakaze/kawakaze-$(date +%F).db'"
+15 4 * * * /bin/sh /opt/kawakaze/deploy/backup.sh
 ```
-plus `data/media/` (content-addressed, safe to rsync incrementally). A nightly cron entry running both is enough.
+`BACKUP_DIR` and `KEEP_DAYS` in the environment change where backups go and how long they're kept, e.g.
+`15 4 * * * KEEP_DAYS=30 /bin/sh /opt/kawakaze/deploy/backup.sh`. Cron mails the output (one line per run, or the
+error). These backups live on the same server: copy `/var/backups/kawakaze` somewhere else too, for example with
+`rsync -a` from another machine or the VPS provider's snapshots.
+
+Restoring a snapshot:
+```
+sudo systemctl stop kawakaze
+cd /opt/kawakaze/data
+sudo mkdir -p before-restore && sudo mv kawakaze.db* before-restore/
+sudo sh -c 'gunzip -c /var/backups/kawakaze/db/kawakaze-<time>.db.gz > kawakaze.db'
+sudo rsync -a /var/backups/kawakaze/media/ media/
+sudo chown -R kawakaze:kawakaze kawakaze.db media
+sudo systemctl start kawakaze
+```
+Anything written after the snapshot is lost; `before-restore/` keeps the replaced database until you delete it.
