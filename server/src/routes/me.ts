@@ -181,12 +181,16 @@ meRoutes.get("/notifications", async c => {
 	const user = requireUser(c);
 	const page = pageParam(c);
 	const [{ total }, rows] = await Promise.all([
-		db.selectFrom("notifications").select(sql<number>`count(*)`.as("total")).where("user_id", "=", user.id).executeTakeFirstOrThrow(),
 		db
 			.selectFrom("notifications")
-			.leftJoin("scenarios", "scenarios.id", "notifications.scenario_id")
-			.leftJoin("comments", "comments.id", "notifications.comment_id")
-			.leftJoin("messages", "messages.id", "notifications.message_id")
+			.select(sql<number>`count(*)`.as("total"))
+			.where("user_id", "=", user.id)
+			.where("kind", "!=", "message")
+			.executeTakeFirstOrThrow(),
+		db
+			.selectFrom("notifications")
+			.innerJoin("scenarios", "scenarios.id", "notifications.scenario_id")
+			.innerJoin("comments", "comments.id", "notifications.comment_id")
 			.select([
 				"notifications.id",
 				"notifications.kind",
@@ -196,33 +200,26 @@ meRoutes.get("/notifications", async c => {
 				"scenarios.id as scenario_id",
 				"scenarios.title as scenario_title",
 				"comments.id as comment_id",
-				"comments.body as comment_body",
-				"messages.id as message_id",
-				"messages.body as message_body"
+				"comments.body as comment_body"
 			])
 			.where("notifications.user_id", "=", user.id)
+			// messages show up in their own tab
+			.where("notifications.kind", "!=", "message")
 			.orderBy("notifications.created_at", "desc")
 			.limit(PER_PAGE)
 			.offset(page * PER_PAGE)
 			.execute()
 	]);
 	const actors = await usersById(rows.map(r => r.actor_id).filter(id => id) as string[]);
-	const items: Notification[] = rows.map(r => {
-		const common = {
-			id: r.id,
-			createdAt: r.created_at,
-			read: r.read_at !== null,
-			actor: r.actor_id ? actors.get(r.actor_id) ?? null : null
-		};
-		return r.kind === "message"
-			? { ...common, kind: r.kind, message: { id: r.message_id!, body: r.message_body ?? "" } }
-			: {
-				...common,
-				kind: r.kind,
-				scenario: { id: r.scenario_id!, title: r.scenario_title ?? "" },
-				comment: { id: r.comment_id!, body: r.comment_body ?? "" }
-			};
-	});
+	const items: Notification[] = rows.map(r => ({
+		id: r.id,
+		createdAt: r.created_at,
+		read: r.read_at !== null,
+		actor: r.actor_id ? actors.get(r.actor_id) ?? null : null,
+		kind: r.kind as Notification["kind"],
+		scenario: { id: r.scenario_id, title: r.scenario_title },
+		comment: { id: r.comment_id, body: r.comment_body }
+	}));
 	return c.json(makePage(items, page, total));
 });
 
@@ -233,6 +230,8 @@ meRoutes.post("/notifications/read", async c => {
 		.updateTable("notifications")
 		.set({ read_at: Date.now() })
 		.where("user_id", "=", user.id)
+		// messages are read by opening their thread
+		.where("kind", "!=", "message")
 		.where("read_at", "is", null);
 	if (Array.isArray(body?.ids)) {
 		const ids = body.ids.filter((id: unknown) => Number.isInteger(id)) as number[];

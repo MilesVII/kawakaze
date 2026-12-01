@@ -30,6 +30,7 @@ export async function toMe(u: User): Promise<Me> {
 		.selectFrom("notifications")
 		.select(sql<number>`count(*)`.as("n"))
 		.where("user_id", "=", u.id)
+		.where("kind", "!=", "message")
 		.where("read_at", "is", null)
 		.executeTakeFirstOrThrow();
 	const messages = await unreadMessages(u.id);

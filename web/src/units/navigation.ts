@@ -55,8 +55,10 @@ export function navigationUnit() {
 	update();
 
 	account.listen(me => {
-		unread.hidden = !me?.unread;
-		unread.textContent = me?.unread ? String(Math.min(me.unread, 99)) : "";
+		// notifications and messages: the profile tabs tell them apart
+		const count = (me?.unread ?? 0) + (me?.unreadMessages ?? 0);
+		unread.hidden = !count;
+		unread.textContent = count ? String(Math.min(count, 99)) : "";
 		adminLink.hidden = !me?.isAdmin;
 	});
 }

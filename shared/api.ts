@@ -204,8 +204,8 @@ DELETE /api/me                    { confirm: <username> } -> { ok: true }
 POST   /api/me/redeem             { token: string, acceptTerms: true } -> Me
 GET    /api/me/comments?page=     -> Page<CommentWithScenario>
 GET    /api/me/scenarios          -> ScenarioMeta[] (including delisted)
-GET    /api/me/notifications?page= -> Page<Notification>
-POST   /api/me/notifications/read { ids?: number[] } (all when omitted) -> { ok: true }
+GET    /api/me/notifications?page= -> Page<Notification>; mentions and comments, messages have their own tab
+POST   /api/me/notifications/read { ids?: number[] } (all when omitted) -> { ok: true }; messages stay unread
 GET    /api/me/invite-request     -> InviteRequest | null, the latest one
 POST   /api/me/invite-request     { message: string, links?: string } -> InviteRequest
                                   Also sent as a message to every admin; one pending request at a time, not for creators.
@@ -221,8 +221,9 @@ export type Me = UserRef & {
 	hiddenTags: string[],
 	isCreator: boolean,
 	isAdmin: boolean,
-	/** unread notifications, messages included */
+	/** unread notifications: mentions and comments */
 	unread: number,
+	/** unread personal messages, read by opening the thread */
 	unreadMessages: number,
 	createdAt: number,
 	termsAcceptedAt: number | null
@@ -254,12 +255,11 @@ export type Notification = {
 	id: number,
 	createdAt: number,
 	read: boolean,
-	actor: UserRef | null
-} & (
-	| { kind: "mention" | "comment", scenario: { id: string, title: string }, comment: { id: number, body: string } }
-	/** read when the thread with the sender is opened */
-	| { kind: "message", message: { id: number, body: string } }
-);
+	actor: UserRef | null,
+	kind: "mention" | "comment",
+	scenario: { id: string, title: string },
+	comment: { id: number, body: string }
+};
 export type InviteRequestStatus = "pending" | "approved" | "rejected";
 export type InviteRequest = {
 	id: number,

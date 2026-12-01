@@ -343,14 +343,9 @@ async function loadNotifications() {
 
 	list.replaceChildren(...r.value.items.map(n => {
 		const who = n.actor?.username ?? "someone anonymous";
-		const [link, what, where, body] = n.kind === "message"
-			? [messagesLink(who), "sent you a message", null, n.message.body]
-			: [
-				`${scenarioLink(n.scenario.id)}#comment-${n.comment.id}`,
-				n.kind === "mention" ? "mentioned you on" : "commented on",
-				n.scenario.title,
-				n.comment.body
-			];
+		const link = `${scenarioLink(n.scenario.id)}#comment-${n.comment.id}`;
+		const what = n.kind === "mention" ? "mentioned you on" : "commented on";
+		const body = n.comment.body;
 		return mudcrack({
 			className: `lineout list kawa-notification${n.read ? "" : " kawa-unread"}`,
 			contents: [
@@ -362,7 +357,7 @@ async function loadNotifications() {
 							contents: [
 								n.actor ? mudcrack({ tagName: "a", attributes: { href: userLink(n.actor.username) }, contents: who }) : who,
 								` ${what} `,
-								where ? mudcrack({ tagName: "a", attributes: { href: link }, contents: where }) : ""
+								mudcrack({ tagName: "a", attributes: { href: link }, contents: n.scenario.title })
 							]
 						}),
 						mudcrack({ className: "hint float-end no-shrink", contents: relativeTime(n.createdAt) })

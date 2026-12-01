@@ -110,7 +110,10 @@ export type CommentsTable = {
 	created_at: number
 };
 
-/** a comment notification has scenario_id and comment_id; a message one has message_id */
+/**
+a comment notification has scenario_id and comment_id; a message one has message_id. Message notifications only
+track which messages are unread (see messages.ts): they aren't listed with the others and don't count in Me.unread.
+*/
 export type NotificationsTable = {
 	id: Generated<number>,
 	user_id: string,
