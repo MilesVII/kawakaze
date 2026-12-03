@@ -1,0 +1,18 @@
+# Served at /robots.txt by the app (server/src/app.ts). Public pages are the home page, cards (/c/), user pages (/u/)
+# and the terms. /api/ stays open: card and user pages load their content from it, and crawlers that render pages
+# need it to see that content.
+# The app adds a `Sitemap:` line pointing at /sitemap.xml on PUBLIC_URL, unless this file has one already.
+# To keep a private instance out of search engines, replace the rules below with `Disallow: /`.
+
+User-agent: *
+# sign-in redirects to the OAuth providers
+Disallow: /auth/
+# pages that need an account or only show what's stored on the visitor's device
+Disallow: /profile
+Disallow: /messages
+Disallow: /admin
+Disallow: /editor
+Disallow: /play
+Disallow: /library
+Disallow: /chats
+Disallow: /settings

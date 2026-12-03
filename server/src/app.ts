@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { csrf } from "hono/csrf";
@@ -17,6 +19,7 @@ import { cardSyncRoutes } from "./routes/card-sync";
 import { userRoutes } from "./routes/users";
 import { serviceWorker } from "./assets";
 import { renderShell } from "./shell";
+import { sitemap, sitemapFile } from "./sitemap";
 import { countVisit } from "./visits";
 import { HttpError } from "./util";
 
@@ -90,6 +93,23 @@ export function createApp() {
 		"Content-Type": "text/javascript; charset=utf-8",
 		"Cache-Control": "no-cache"
 	}));
+
+	// read on every request, so edits to web/robots.txt apply without a restart. The sitemap needs an absolute
+	// address, which depends on PUBLIC_URL, so it's added here unless the file names one itself.
+	app.get("/robots.txt", c => {
+		let text = fs.readFileSync(path.join(config.webDir, "robots.txt"), "utf8");
+		if (!/^sitemap:/im.test(text)) text = `${text.trimEnd()}\n\nSitemap: ${config.publicUrl}/sitemap.xml\n`;
+		return c.body(text, 200, {
+			"Content-Type": "text/plain; charset=utf-8",
+			"Cache-Control": "public, max-age=3600"
+		});
+	});
+	const XML_HEADERS = { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" };
+	app.get("/sitemap.xml", async c => c.body(await sitemap(), 200, XML_HEADERS));
+	app.get("/:file{sitemap-[0-9]+\\.xml}", async c => {
+		const body = await sitemapFile(Number(c.req.param("file").replace(/\D/g, "")));
+		return body ? c.body(body, 200, XML_HEADERS) : c.text("not found", 404);
+	});
 
 	app.get("*", async c => {
 		if (c.req.method === "GET") countVisit(c);
