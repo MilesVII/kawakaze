@@ -8,6 +8,7 @@ import { download, neatNumber, nothrowAsync, placeholder, renderMD, updateTitle 
 import { mudcrack } from "rampike";
 import { placeholderView } from "@views/common";
 import { makeCommentView } from "@views/comment";
+import { makeCreditsView } from "@views/credits";
 import { makeTextSpoilerView } from "@views/text-spoiler";
 import { makeVoteView } from "@views/vote";
 import { openStartModal } from "@units/library";
@@ -193,7 +194,8 @@ function renderHeader({ meta }: Loaded) {
 				mudcrack({ tagName: "img", className: "avatar", attributes: { src: placeholder(a.icon), alt: "" } }),
 				a.username
 			]
-		}))
+		})),
+		...(meta.credits.length > 0 ? [makeCreditsView(meta.credits)] : [])
 	);
 	document.querySelector<HTMLElement>("#sp-meta")!.textContent = [
 		`${neatNumber(meta.tokenCount)} tokens`,

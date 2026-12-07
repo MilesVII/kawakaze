@@ -365,7 +365,27 @@
 						<div id="scenario-snippet-counter" class="hint float-end"></div>
 					</div>
 
-					<div id="scenario-author" class="hint" hidden></div>
+					<details>
+						<summary>Original authors</summary>
+						<div class="hint">Credit whoever made the character if it isn't you: a Kawakaze user as @username, or anyone else by name with an optional link. Cards imported from Datacat and elsewhere bring their author along.</div>
+						<div id="scenario-credits" class="row-wrap align-center"></div>
+						<div class="row-wrap align-end">
+							<ram-labeled
+								legend="@username or name"
+								id="scenario-credit-name"
+								class="strip grow"
+								placeholder=""
+							></ram-labeled>
+							<ram-labeled
+								legend="Link (optional)"
+								id="scenario-credit-url"
+								class="strip grow"
+								placeholder="https://"
+							></ram-labeled>
+						</div>
+						<div><button id="scenario-credit-add" class="lineout no-shrink">add</button></div>
+						<div id="scenario-author" class="hint" hidden></div>
+					</details>
 
 					<div class="list">
 						<a href="https://www.markdownguide.org/cheat-sheet/" class="hint float-end" target="_blank">Markdown cheatsheet</a>

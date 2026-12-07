@@ -28,7 +28,11 @@ export const LIMITS = {
 	message:   4000,
 	/** the text of a creator invite request, and the list of profiles elsewhere that goes with it */
 	inviteRequest: 2000,
-	inviteLinks: 1000
+	inviteLinks: 1000,
+	/** original authors credited on one card, and the length of each one's name and link */
+	credits: 10,
+	creditName: 100,
+	creditUrl: 1000
 } as const;
 export const USERNAME_RE = /^[a-zA-Z0-9_-]{3,24}$/;
 /** tags are stored lowercase, without '#', with single spaces; duplicates dropped */
@@ -44,13 +48,32 @@ export const PER_PAGE = 24;
 
 export type KawaSnippet = { summary: string };
 export type KawaAuthor = { name: string, url: string };
+/**
+ * Someone credited as an original author of a card: a Kawakaze user (`userId`, with `url` pointing at their page),
+ * or anyone else by name, with an optional http(s) link.
+ */
+export type KawaCredit = { name: string, url: string | null, userId?: string };
 export type KawaScenarioCard = ScenarioCard & {
 	"kawa-snippet"?: KawaSnippet,
-	/** server-managed, original author first */
+	/** server-managed: the users who published it and its forks, original publisher first */
 	"kawa-authors"?: KawaAuthor[],
+	/** original authors, set in the editor; the server resolves users by `userId` and refreshes their names */
+	"kawa-credits"?: KawaCredit[],
 	/** id of the card a local clone was made from; its first publish inherits that card's credit, then it's dropped */
 	"kawa-source"?: string
 };
+
+/**
+ * A card's original authors: its own list, or for a card from elsewhere (no Kawakaze authors yet) the author it names,
+ * like a Datacat import's creator. Tolerates malformed cards: the server reads publish requests through it.
+ */
+export function cardCredits(card: KawaScenarioCard): unknown[] {
+	const list = card["kawa-credits"];
+	if (Array.isArray(list)) return list;
+	const author = card.card?.author;
+	if (!card["kawa-authors"] && author && typeof author === "object") return [author];
+	return [];
+}
 
 // ---- common ----
 
@@ -120,12 +143,17 @@ export type ScenarioListItem = {
 	picture: string | null,
 	characterName: string,
 	tokenCount: number,
+	/** the users who published it and its forks, original publisher first */
 	authors: UserRef[],
+	/** original authors, see KawaCredit; `user` is set for Kawakaze users, `url` for links elsewhere */
+	credits: Credit[],
 	score: number,
 	commentCount: number,
 	publishedAt: number,
 	updatedAt: number
 };
+
+export type Credit = { name: string, url: string | null, user: UserRef | null };
 
 /** GET /api/scenarios/:id/meta — the scenario page header */
 export type ScenarioMeta = ScenarioListItem & {

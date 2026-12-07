@@ -1,5 +1,6 @@
 import { idb, upload } from "@root/persist";
 import { initProofread } from "./scenario/proofread";
+import { initCredits } from "./scenario/credits";
 import { getRoute, makeResizable, nothrowAsync, renderMD, selectInTextarea, textareaReconsider } from "@root/utils";
 import { navigate, onRoute } from "@root/router";
 import { account } from "@root/api";
@@ -60,6 +61,7 @@ export function scenarioUnit() {
 	makeResizable(cardSnippet);
 	makeResizable(definition);
 	const messagesControl = initFirstMessages();
+	const creditsControl = initCredits();
 	initProofread({
 		draft: () => ({
 			name: characterName.value,
@@ -177,6 +179,7 @@ export function scenarioUnit() {
 			cardTitle.value       = scenario.value.card.title;
 			cardSnippet.value     = original["kawa-snippet"]?.summary ?? "";
 			showAuthors(original);
+			creditsControl.set(original);
 			cardDescription.value = scenario.value.card.description;
 			cardTags.value        = scenario.value.card.tags.join(", ");
 
@@ -192,6 +195,7 @@ export function scenarioUnit() {
 			cardTitle.value = "";
 			cardSnippet.value = "";
 			showAuthors(null);
+			creditsControl.set(null);
 			cardDescription.value = "";
 			cardTags.value = "";
 
@@ -212,10 +216,11 @@ export function scenarioUnit() {
 		textareaReconsider(firstMessage);
 	}
 
+	/** who published it here; original authors have their own list */
 	function showAuthors(card: KawaScenarioCard | null) {
-		const authors = card?.["kawa-authors"] ?? (card?.card.author ? [card.card.author] : []);
+		const authors = card?.["kawa-authors"] ?? [];
 		authorHint.hidden = authors.length === 0;
-		authorHint.textContent = `Authors: ${authors.map(a => a.name).join(", ")}. Managed automatically on publish.`;
+		authorHint.textContent = `Published by ${authors.map(a => a.name).join(", ")}. Kept up to date on publish.`;
 	}
 
 	submitButton.addEventListener("click", async () => {
@@ -356,7 +361,8 @@ export function scenarioUnit() {
 				tokenCount: estimateTokenCount(definition.value)
 			},
 			lorebooks,
-			"kawa-snippet": snippet ? { summary: snippet } : undefined
+			"kawa-snippet": snippet ? { summary: snippet } : undefined,
+			"kawa-credits": creditsControl.get()
 		};
 		if (!snippet) delete payload["kawa-snippet"];
 

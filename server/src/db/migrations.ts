@@ -328,6 +328,16 @@ const blocks: Migration = {
 	}
 };
 
+/**
+scenarios.credits: a card's original authors, JSON ({ user: id } | { name, url })[], see catalog.ts. Before this,
+publishing dropped the author an imported card named, so there's nothing to fill it from.
+*/
+const credits: Migration = {
+	async up(db) {
+		await sql.raw(`alter table scenarios add column credits text not null default '[]'`).execute(db);
+	}
+};
+
 const migrations: Record<string, Migration> = {
 	"0001_init": init,
 	"0002_media_library": mediaLibrary,
@@ -338,7 +348,8 @@ const migrations: Record<string, Migration> = {
 	"0007_visits": visits,
 	"0008_delist_note": delistNote,
 	"0009_messages": messages,
-	"0010_blocks": blocks
+	"0010_blocks": blocks,
+	"0011_credits": credits
 };
 
 const provider: MigrationProvider = {

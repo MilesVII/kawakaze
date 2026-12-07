@@ -3,6 +3,7 @@ import type { ScenarioListItem } from "@shared/api";
 import { neatNumber, placeholder } from "@root/utils";
 import { htmlTemplate, mudcrack, sprout } from "rampike";
 import { hiddenMatches, relativeTime, scenarioLink, tagLabel, userLink } from "@units/kawa/catalog";
+import { makeCreditsView } from "./credits";
 
 export type KawaCardHandlers = {
 	tag?: (tag: string) => void
@@ -45,6 +46,7 @@ export function makeKawaCardView(item: ScenarioListItem, handlers: KawaCardHandl
 		attributes: { href: userLink(a.username) },
 		contents: a.username
 	})));
+	if (item.credits.length > 0) r.authors.append(makeCreditsView(item.credits));
 	r.meta.textContent = `${neatNumber(item.tokenCount)} tokens · ${relativeTime(item.updatedAt)}`;
 	r.meta.title = `published ${new Date(item.publishedAt).toLocaleString()}, edited ${new Date(item.updatedAt).toLocaleString()}`;
 	r.snippet.textContent = item.snippet;

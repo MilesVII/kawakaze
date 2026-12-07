@@ -1,5 +1,6 @@
 import { sql, type Kysely } from "kysely";
 import type {
+	Credit,
 	KawaScenarioCard,
 	Page,
 	ScenarioListItem,
@@ -10,14 +11,14 @@ import type {
 	UserRef,
 	Vote
 } from "@shared/api";
-import { DEFAULT_SEARCH_FIELDS, PER_PAGE } from "@shared/api";
+import { DEFAULT_SEARCH_FIELDS, LIMITS, PER_PAGE } from "@shared/api";
 import { config } from "./config";
 import { db, foreignDataVersion } from "./db";
 import type { Database, ScenarioRow } from "./db/schema";
 import { mediaUrl, readPictureBase64 } from "./media";
 import { tagIndex } from "./tags";
 import { profileUrl, usersById } from "./users";
-import { makePage, parseJSON } from "./util";
+import { fail, makePage, parseJSON } from "./util";
 
 /*
 Scenario catalog: listing, search, serialization and the search index.
@@ -83,8 +84,70 @@ export function rowAuthors(row: Pick<ScenarioRow, "authors">) {
 	return parseJSON<string[]>(row.authors, []);
 }
 
-export async function authorsFor(rows: Pick<ScenarioRow, "authors">[]) {
-	return await usersById(rows.flatMap(rowAuthors));
+/** how scenarios.credits keeps an original author: a Kawakaze user by id, so renames show, or a name and a link */
+export type StoredCredit = { user: string } | { name: string, url: string | null };
+
+export function rowCredits(row: Pick<ScenarioRow, "credits">) {
+	return parseJSON<StoredCredit[]>(row.credits, []);
+}
+
+/** the users a row names, as authors or as credited original authors */
+function rowUserIds(row: Pick<ScenarioRow, "authors" | "credits">) {
+	return [...rowAuthors(row), ...rowCredits(row).flatMap(c => "user" in c ? [c.user] : [])];
+}
+
+export async function authorsFor(rows: Pick<ScenarioRow, "authors" | "credits">[], extra: string[] = []) {
+	return await usersById([...rows.flatMap(rowUserIds), ...extra]);
+}
+
+/** credited users who are gone (deleted, or not found for any other reason) drop out */
+function toCredits(row: Pick<ScenarioRow, "credits">, users: Map<string, UserRef>): Credit[] {
+	return rowCredits(row).flatMap((c): Credit[] => {
+		if (!("user" in c)) return [{ name: c.name, url: c.url, user: null }];
+		const user = users.get(c.user);
+		return user ? [{ name: user.username, url: null, user }] : [];
+	});
+}
+
+function safeUrl(raw: unknown) {
+	if (typeof raw !== "string" || raw.length > LIMITS.creditUrl) return null;
+	try {
+		const url = new URL(raw.trim());
+		return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Original authors from a publish request (see cardCredits). Users are taken by `userId` while their account is
+ * active; otherwise an entry is kept as a plain name. Links that aren't http(s) are dropped, keeping the name.
+ */
+export async function parseCredits(list: unknown[]): Promise<StoredCredit[]> {
+	if (list.length > LIMITS.credits) fail(400, `at most ${LIMITS.credits} original authors`);
+	const entries = list.filter((c): c is Record<string, unknown> => !!c && typeof c === "object");
+	const ids = entries.map(c => c.userId).filter((id): id is string => typeof id === "string");
+	const active = new Set(ids.length === 0 ? [] : (await db
+		.selectFrom("users")
+		.select("id")
+		.where("id", "in", ids)
+		.where("banned_at", "is", null)
+		.execute()).map(u => u.id));
+
+	const credits: StoredCredit[] = [];
+	const seen = new Set<string>();
+	for (const c of entries) {
+		const id = typeof c.userId === "string" && active.has(c.userId) ? c.userId : null;
+		const name = typeof c.name === "string" ? c.name.replace(/\s+/g, " ").trim() : "";
+		if (!id && !name) continue;
+		if (name.length > LIMITS.creditName) fail(400, "an original author's name is too long");
+		const credit: StoredCredit = id ? { user: id } : { name, url: safeUrl(c.url) };
+		const key = JSON.stringify(credit);
+		if (seen.has(key)) continue;
+		seen.add(key);
+		credits.push(credit);
+	}
+	return credits;
 }
 
 export function toListItem(row: ScenarioRow, users: Map<string, UserRef>): ScenarioListItem {
@@ -97,6 +160,7 @@ export function toListItem(row: ScenarioRow, users: Map<string, UserRef>): Scena
 		characterName: row.character_name,
 		tokenCount: row.token_count,
 		authors: rowAuthors(row).map(id => users.get(id)).filter(u => u) as UserRef[],
+		credits: toCredits(row, users),
 		score: row.score,
 		commentCount: row.comment_count,
 		publishedAt: row.published_at,
@@ -130,6 +194,9 @@ export async function toCard(row: ScenarioRow, users: Map<string, UserRef>, inli
 		? { name: owner.username, url: absolute(profileUrl(owner.username)) }
 		: null;
 	card["kawa-authors"] = authors.map(a => ({ name: a.username, url: absolute(profileUrl(a.username)) }));
+	card["kawa-credits"] = toCredits(row, users).map(c => c.user
+		? { name: c.user.username, url: absolute(profileUrl(c.user.username)), userId: c.user.id }
+		: { name: c.name, url: c.url });
 	return card;
 }
 
@@ -186,17 +253,23 @@ export async function listScenarios(o: ListOptions): Promise<Page<ScenarioListIt
 
 type Trx = Kysely<Database>;
 
-export async function indexScenario(trx: Trx, row: Pick<ScenarioRow, "id" | "data" | "authors" | "delisted_at">) {
+export async function indexScenario(trx: Trx, row: Pick<ScenarioRow, "id" | "data" | "authors" | "credits" | "delisted_at">) {
 	await unindexScenario(trx, row.id);
 	if (row.delisted_at) return;
 
 	const card = parseJSON<KawaScenarioCard | null>(row.data, null);
 	if (!card) return;
-	const users = await trx
+	const ids = rowUserIds(row);
+	const users = new Map((await trx
 		.selectFrom("users")
 		.select(["id", "username"])
-		.where("id", "in", rowAuthors(row).length ? rowAuthors(row) : [""])
-		.execute();
+		.where("id", "in", ids.length ? ids : [""])
+		.execute()).map(u => [u.id, u.username]));
+	// the authors field finds original authors too, by their name here or elsewhere
+	const names = [
+		...rowAuthors(row).map(id => users.get(id)),
+		...rowCredits(row).map(c => "user" in c ? users.get(c.user) : c.name)
+	].filter(n => n);
 	await sql`insert into scenarios_fts (id, title, description, tags, character, authors, definition, openings)
 		values (
 			${row.id},
@@ -204,7 +277,7 @@ export async function indexScenario(trx: Trx, row: Pick<ScenarioRow, "id" | "dat
 			${card.card.description},
 			${tagIndex.searchText(card.card.tags)},
 			${card.chat.name},
-			${users.map(u => u.username).join(" ")},
+			${Array.from(new Set(names)).join(" ")},
 			${card.chat.definition},
 			${card.chat.initials.join("\n")}
 		)`.execute(trx);
@@ -222,7 +295,7 @@ export type RetagChange = { id: string, title: string, from: string[], to: strin
  * With `dryRun` it only reports. A running server notices through foreignDataVersion.
  */
 export async function retagScenarios(dryRun: boolean) {
-	const rows = await db.selectFrom("scenarios").select(["id", "title", "tags", "data", "authors", "delisted_at"]).execute();
+	const rows = await db.selectFrom("scenarios").select(["id", "title", "tags", "data", "authors", "credits", "delisted_at"]).execute();
 	const changes: (RetagChange & { row: typeof rows[number], card: KawaScenarioCard })[] = [];
 	for (const row of rows) {
 		const card = parseJSON<KawaScenarioCard | null>(row.data, null);
@@ -255,12 +328,15 @@ function sameTags(a: string[], b: string[]) {
 	return a.length === b.length && a.every((t, i) => t === b[i]);
 }
 
-/** After a rename: refresh the index rows that mention the user as an author */
+/** After a rename: refresh the index rows that mention the user as an author or an original author */
 export async function reindexAuthor(userId: string) {
 	const rows = await db
 		.selectFrom("scenarios")
-		.select(["id", "data", "authors", "delisted_at"])
-		.where(sql<boolean>`exists (select 1 from json_each(scenarios.authors) where json_each.value = ${userId})`)
+		.select(["id", "data", "authors", "credits", "delisted_at"])
+		.where(eb => eb.or([
+			sql<boolean>`exists (select 1 from json_each(scenarios.authors) where json_each.value = ${userId})`,
+			sql<boolean>`exists (select 1 from json_each(scenarios.credits) where json_each.value ->> 'user' = ${userId})`
+		]))
 		.execute();
 	await db.transaction().execute(async trx => {
 		for (const row of rows) await indexScenario(trx, row);

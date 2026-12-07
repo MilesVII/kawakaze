@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { sql } from "kysely";
 import type { KawaScenarioCard, PublishResult, ScenarioLookup, ScenarioSort, SearchField } from "@shared/api";
-import { LIMITS } from "@shared/api";
+import { LIMITS, cardCredits } from "@shared/api";
 import { tagIndex } from "../tags";
 import { requireCreator, requireUser, type AppEnv } from "../auth";
 import {
@@ -13,6 +13,7 @@ import {
 	invalidateHome,
 	siteStats,
 	listScenarios,
+	parseCredits,
 	rowAuthors,
 	toCard,
 	toMeta,
@@ -75,7 +76,7 @@ function canSee(row: ScenarioRow, user: AppEnv["Variables"]["user"]) {
 scenarioRoutes.get("/:id", cors({ origin: "*" }), async c => {
 	const row = ensure(await getRow(c.req.param("id")), 404, "scenario not found");
 	if (!canSee(row, c.get("user"))) fail(410, "scenario is delisted");
-	const users = await authorsFor([{ authors: JSON.stringify([...rowAuthors(row), row.owner_id]) }]);
+	const users = await authorsFor([row], [row.owner_id]);
 	const inline = ["1", "true"].includes(c.req.query("inline") ?? "");
 	c.header("Cache-Control", row.delisted_at ? "private, no-store" : "public, max-age=60");
 	return c.json(await toCard(row, users, inline));
@@ -139,7 +140,9 @@ function validateCard(raw: unknown): KawaScenarioCard {
 		},
 		"kawa-snippet": { summary }
 	};
+	// both live in columns: authors are the lineage, credits are read with parseCredits
 	delete copy["kawa-authors"];
+	delete copy["kawa-credits"];
 	if (!isString(copy["kawa-source"])) delete copy["kawa-source"];
 	return copy;
 }
@@ -165,6 +168,7 @@ scenarioRoutes.post("/", async c => {
 		fail(400, "card is not valid JSON");
 	}
 	const card = validateCard(parsed);
+	const credits = await parseCredits(cardCredits(parsed as KawaScenarioCard));
 
 	const cardPicture = await resolvePicture(body.cardPicture, card.card.picture, user.id);
 	const chatPicture = await resolvePicture(body.chatPicture, card.chat.picture, user.id);
@@ -195,6 +199,7 @@ scenarioRoutes.post("/", async c => {
 		owner_id: user.id,
 		parent_id: foreign ? lineage!.id : (lineage?.parent_id ?? null),
 		authors: JSON.stringify(authors),
+		credits: JSON.stringify(credits),
 		title: card.card.title,
 		snippet: card["kawa-snippet"]!.summary,
 		tags: JSON.stringify(card.card.tags),

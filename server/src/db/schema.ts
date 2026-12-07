@@ -74,6 +74,8 @@ export type ScenariosTable = {
 	parent_id: string | null,
 	/** JSON user id[], original author first */
 	authors: string,
+	/** JSON StoredCredit[] (see catalog.ts): original authors, Kawakaze users by id or anyone else by name and link */
+	credits: Generated<string>,
 	title: string,
 	snippet: string,
 	/** JSON string[] */

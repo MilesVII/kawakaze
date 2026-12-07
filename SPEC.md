@@ -31,12 +31,15 @@ import, so files move between the two freely.
 ```ts
 type KawaScenarioCard = ScenarioCard & {
 	"kawa-snippet"?: { summary: string },        // plain text, <= 420 chars; required to publish
-	"kawa-authors"?: { name: string, url: string }[] // filled by the server, original author first
+	"kawa-authors"?: { name: string, url: string }[] // filled by the server, original publisher first
+	"kawa-credits"?: { name: string, url: string | null, userId?: string }[] // original authors, set in the editor
 };
 ```
 
 - `card.author` is managed by the server on publish: the publishing user, `url` pointing to their user page.
-  The editor no longer exposes author fields.
+- `kawa-credits` are the card's original authors: Kawakaze users (`userId`, `url` = their user page) or anyone else
+  by name with an optional http(s) link. A card without `kawa-credits` or `kawa-authors` (imported from Datacat and
+  the like) gets its `card.author` as the only credit on publish. Stored in `scenarios.credits`, users by id.
 - Picture refs are either local media ids (IndexedDB) or absolute URLs of server media
   (`https://<host>/media/<sha256>.webp`). Ägir is being patched to treat `http(s)` refs as URLs.
 - `lastUpdate` of a downloaded card is the server's `updatedAt`; this drives "update available" badges.
@@ -72,7 +75,7 @@ type KawaScenarioCard = ScenarioCard & {
 ## Public API (selected)
 
 - `GET /api/scenarios?sort=updated|published|score&q=&fields=&page=` — cards: id, title, snippet, tags, pictures,
-  authors, score, updatedAt, publishedAt, tokenCount, characterName.
+  authors, credits, score, updatedAt, publishedAt, tokenCount, characterName.
 - `GET /api/scenarios/:id` — full Ägir-compatible card JSON, public, CORS `*`. `?inline=1` embeds pictures as
   base64 (what Ägir's importer expects).
 - `GET /api/users/:username` — public profile + their scenarios.
