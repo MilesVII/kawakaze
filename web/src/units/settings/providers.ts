@@ -48,12 +48,7 @@ export function providersUnit() {
 	makeResizable(inputs.params);
 	makeResizable(inputs.suffix);
 
-	listen(update => {
-		if (update.storage !== "local") return;
-		if (update.key !== "providers") return;
-
-		updateList();
-	});
+	listen(updateList, ["local", "providers"]);
 	updateList();
 
 	function submit() {

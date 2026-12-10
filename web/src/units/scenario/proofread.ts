@@ -59,14 +59,11 @@ export function initProofread(target: ProofreadTarget) {
 		local.set("activeProvider", JSON.stringify(actives));
 	});
 
-	listen(u => {
-		if (u.storage !== "local") return;
-		if (u.key === "activeProvider" || u.key === "providers") updateProviderPicker();
-		if (u.key === "settings") {
-			diffModeToggle.checked = loadMiscSettings().proofreadDiff;
-			if (!promptEdited) fillPrompt();
-		}
-	});
+	listen(updateProviderPicker, ["local", "providers", "activeProvider"]);
+	listen(() => {
+		diffModeToggle.checked = loadMiscSettings().proofreadDiff;
+		if (!promptEdited) fillPrompt();
+	}, ["local", "settings"]);
 	diffModeToggle.checked = loadMiscSettings().proofreadDiff;
 	updateProviderPicker();
 	fillPrompt();

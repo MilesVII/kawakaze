@@ -97,12 +97,7 @@ export function libraryUnit() {
 	onRoute(() => {
 		if (getRoute()[0] === "library") refreshSynced();
 	});
-	listen(async u => {
-		if (u.storage !== "idb") return;
-		if (u.store !== "scenarios") return;
-
-		update();
-	});
+	listen(update, ["idb", "scenarios"]);
 	onTagLabels(update);
 	update();
 }

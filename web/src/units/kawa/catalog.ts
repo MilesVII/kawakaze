@@ -197,9 +197,7 @@ export function hiddenMatches(tags: string[]) {
 export function onHiddenTagsChange(cb: () => void) {
 	lookupListeners.push(cb);
 	account.listen(cb);
-	listen(u => {
-		if (u.storage === "local" && u.key === "hiddenTags") cb();
-	});
+	listen(cb, ["local", "hiddenTags"]);
 }
 export function parseTags(raw: string) {
 	return normalizeTags(raw.split(","));

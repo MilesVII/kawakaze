@@ -39,11 +39,7 @@ export function chatUnit() {
 	const lore = initLorebooks();
 
 	onRoute(update);
-	listen(u => {
-		if (u.storage !== "local") return;
-		if (u.key !== "providers" && u.key !== "activeProvider") return;
-		updateProviders();
-	});
+	listen(updateProviders, ["local", "providers", "activeProvider"]);
 	onSessionReplaced(session => {
 		renderMessages(session);
 		if (session) updateTitle(session.chat.scenario.name);
@@ -178,8 +174,8 @@ function updateProviders() {
 			providerPicker.value = activeId;
 		} else {
 			const actives: ActiveProviders = {
-				main: providerOptions[0][0],
-				rember: null
+				...readActiveProviders(),
+				main: providerOptions[0][0]
 			};
 			local.set("activeProvider", JSON.stringify(actives));
 		}

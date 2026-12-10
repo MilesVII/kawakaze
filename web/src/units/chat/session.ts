@@ -55,11 +55,10 @@ async function load(chatId: string): Promise<ChatSession | null> {
 
 // another tab changed a chat record: pick it up unless we are mid-generation
 listen(update => {
-	if (update.storage !== "idb" || !update.remote || !current) return;
-	if (update.store !== "chats" && update.store !== "chatContents") return;
+	if (!update.remote || !current) return;
 	if (activeJob()) return;
 	openSession(current.chat.id);
-});
+}, ["idb", "chats", "chatContents"]);
 
 // write-through
 

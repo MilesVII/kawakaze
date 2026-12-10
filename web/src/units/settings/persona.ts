@@ -114,11 +114,6 @@ export function personaUnit() {
 		else
 			personaList.append(placeholderView("No personas found"));
 	}
-	listen(async update => {
-		if (update.storage !== "idb") return;
-		if (update.store !== "personas") return;
-
-		updatePersonaList();
-	});
+	listen(updatePersonaList, ["idb", "personas"]);
 	updatePersonaList();
 }

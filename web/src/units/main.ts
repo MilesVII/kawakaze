@@ -27,12 +27,7 @@ export function mainUnit() {
 	});
 	chatCounter.addEventListener("click", cheatHandler)
 
-	listen(u => {
-		if (u.storage !== "idb") return;
-		if (u.store !== "chats") return;
-
-		update(currentFolder);
-	});
+	listen(() => update(currentFolder), ["idb", "chats"]);
 	// fires on every /api/me poll too; refreshSynced only redraws when the synced list changed
 	account.listen(me => {
 		if (!me && synced.length > 0) {

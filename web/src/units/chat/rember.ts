@@ -52,10 +52,7 @@ export function initRember() {
 		local.set("activeProvider", JSON.stringify(actives));
 	});
 
-	listen(u => {
-		if (u.storage !== "local" || u.key !== "activeProvider") return;
-		updateProviderPicker();
-	});
+	listen(updateProviderPicker, ["local", "providers", "activeProvider"]);
 	updateProviderPicker();
 
 	onSessionReplaced(updateRemberCounter);

@@ -32,16 +32,19 @@ export type LocalKey =
 	"datacatBlocked" |
 	"backupReminder";
 
-type StorageUpdate = ({
+type IDBUpdate<S extends IDBStore = IDBStore> = {
 	storage: "idb",
-	store: IDBStore;
-} | {
-	storage: "local",
-	key: LocalKey
-}) & {
+	store: S,
 	remote?: boolean
 };
+type LocalUpdate<K extends LocalKey = LocalKey> = {
+	storage: "local",
+	key: K,
+	remote?: boolean
+};
+type StorageUpdate = IDBUpdate | LocalUpdate;
 type StorageListener = (event: StorageUpdate) => void;
+type SLFilter = ["idb", ...IDBStore[]] | ["local", ...LocalKey[]];
 
 const storageListeners: StorageListener[] = [];
 const bc = new BroadcastChannel("storage-updates");
@@ -51,8 +54,21 @@ bc.onmessage = ({ data }) => {
 };
 const { promise: dbInitPromise, resolve: dbInitComplete } = revolvers<IDBDatabase>();
 
-export function listen(listener: StorageListener) {
-	storageListeners.push(listener);
+/** Without keys the filter passes every update of that storage; the listener's event type follows the filter */
+export function listen<S extends IDBStore>(listener: (event: IDBUpdate<S>) => void, filter: ["idb", ...S[]]): void;
+export function listen<K extends LocalKey>(listener: (event: LocalUpdate<K>) => void, filter: ["local", ...K[]]): void;
+export function listen(listener: StorageListener): void;
+// any: the filter below guarantees what the overloads promise, the compiler can't relate the two
+export function listen(listener: (event: any) => void, filter?: SLFilter) {
+	storageListeners.push((event: StorageUpdate) => {
+		if (filter) {
+			const [storage, ...keys]: [string, ...string[]] = filter;
+			if (storage !== event.storage) return;
+			const key = event.storage === "idb" ? event.store : event.key;
+			if (keys.length > 0 && !keys.includes(key)) return;
+		}
+		listener(event);
+	});
 }
 
 export async function init() {

@@ -25,12 +25,7 @@ export function initMisc() {
 		proofreadDiffInput.dispatchEvent(new Event("input"));
 	});
 	
-	listen(u => {
-		if (u.storage !== "local") return;
-		if (u.key !== "settings") return;
-
-		updateSettings();
-	});
+	listen(updateSettings, ["local", "settings"]);
 	updateSettings();
 
 	miscSave.addEventListener("click", () => {
