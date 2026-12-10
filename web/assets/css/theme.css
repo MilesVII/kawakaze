@@ -138,6 +138,17 @@
 	--color-diff-add: #1a7f37;
 	--color-diff-remove: #cf222e;
 }
+.theme-ichor {
+	color-scheme: only dark;
+	--color-base: #610000;
+	--color-base-semi: rgba(200, 190, 190, 0.199);
+	--color-secondary: #b1b1b1;
+	--color-subtext: #bababa;
+	--color-accent: #fff;
+	--color-text: #ffffff;
+	--color-diff-add: #1a7f37;
+	--color-diff-remove: #cf22af;
+}
 .theme-light-red {
 	color-scheme: only light;
 	--color-base: #EEEEEE;
